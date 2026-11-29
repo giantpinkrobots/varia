@@ -396,6 +396,10 @@ msgstr ""
 msgid "Bitrate:"
 msgstr ""
 
+#: Relating to video download:
+msgid "Audio language:"
+msgstr ""
+
 msgid "Checking video..."
 msgstr ""
 
@@ -683,10 +687,16 @@ msgstr ""
 msgid "Never"
 msgstr ""
 
+# Relating to "Ask for Download Directory for Each Download"
 msgid "Only for Torrents"
 msgstr ""
 
+# Relating to "Ask for Download Directory for Each Download"
 msgid "Only for Files/Videos"
+msgstr ""
+
+# Checkbox for YouTube videos with multiple audio tracks (mostly for AI-generated dubs)
+msgid "Only show the original audio track"
 msgstr ""
 
 #: src/gtk/help-overlay.ui:11

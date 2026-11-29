@@ -1,4 +1,4 @@
-variaVersion = "v2026.11.16" # Also update actions-inno-install-script.iss
+variaVersion = "dev" # Also update actions-inno-install-script.iss
 
 import ctypes
 import shutil
@@ -761,7 +761,8 @@ def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkg
         'color_scheme': 'auto',
         'use_ssd': '0',
         'use_kde_css': '0',
-        'download_directory_always_ask': '0'}
+        'download_directory_always_ask': '0',
+        'yt_skip_ai_dubs': '1'}
     
     if os.name == 'nt':
         appconf['use_ssd'] = '1'

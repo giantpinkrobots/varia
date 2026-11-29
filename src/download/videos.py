@@ -34,6 +34,31 @@ def resolution_height(resolution):
 
     return 0
 
+def is_original_audio_track(fmt, use_format_note_fallback=True):
+    language_preference = fmt.get("language_preference")
+    if language_preference is not None:
+        return language_preference == 10
+
+    if not use_format_note_fallback:
+        return True
+
+    return "original" in (fmt.get("format_note") or "original").lower()
+
+def has_multiple_audio_languages(formats):
+    languages = set()
+    for fmt in formats:
+        if fmt.get("audio_ext") in (None, "none"):
+            continue
+
+        language = fmt.get("language")
+        if language:
+            normalized_language = str(language).strip().casefold()
+            if normalized_language.endswith("-desc"):
+                normalized_language = normalized_language[:-5]
+            languages.add(normalized_language)
+
+    return len(languages) > 1
+
 def cookies_to_netscape(cookies, app):
     if app.appconf["cookies_txt"] == "1":
         with open(os.path.join(app.appdir, 'cookies.txt'), 'r') as file:
@@ -203,11 +228,16 @@ def on_video_clicked(button, self, entry, header):
 
         if data:
             video_title = escape_special_characters(data.get("title", "?"))
+            is_youtube = (data.get("extractor") or "").lower() == "youtube" or (data.get("extractor_key") or "").lower() == "youtube"
+            only_original_audio_tracks = self.appconf["yt_skip_ai_dubs"] == "1"
+
             if data.get("_type") == "video":
                 uploader_name = data.get("uploader", "?")
+                multiple_audio_languages = has_multiple_audio_languages(data.get("formats", []))
 
                 for fmt in data.get("formats", []):
                     print(fmt)
+
                     filesize = fmt.get("filesize")
                     filesize_approx = fmt.get("filesize_approx", 0)
                     if (not filesize or filesize == 0) and filesize_approx:
@@ -247,6 +277,8 @@ def on_video_clicked(button, self, entry, header):
                                 "bitrate": bitrate,
                                 "filesize": fmt["filesize"],
                                 "url": fmt["url"],
+                                "language": fmt.get("language"),
+                                "is_original_audio": is_original_audio_track(fmt),
                             })
 
                     # Video and audio
@@ -259,7 +291,9 @@ def on_video_clicked(button, self, entry, header):
                                 "framerate": fmt.get("fps", None),
                                 "filesize": fmt["filesize"],
                                 "url": fmt["url"],
-                                "bitrate": fmt.get("tbr", 0)
+                                "bitrate": fmt.get("tbr", 0),
+                                "language": fmt.get("language"),
+                                "is_original_audio": is_original_audio_track(fmt, use_format_note_fallback=False),
                             })
 
                 # Match the video-only streams with the appropriate audio-only streams
@@ -299,13 +333,25 @@ def on_video_clicked(button, self, entry, header):
                                 deduplicated_list.append(item)
                         
                         elif mode == 1:
-                            identifier = (item["bitrate"], item["filesize"])
+                            identifier = (
+                                item["bitrate"],
+                                item["filesize"],
+                                item.get("language"),
+                                item.get("is_original_audio", True),
+                            )
                             if identifier not in seen:
                                 seen.add(identifier)
                                 deduplicated_list.append(item)
                         
                         else:
-                            identifier = (item[2], item[3])
+                            audio = item[1]
+                            audio_format = audio if audio else item[0]
+                            identifier = (
+                                item[2],
+                                item[3],
+                                audio_format.get("language"),
+                                audio_format.get("is_original_audio", True),
+                            )
                             if identifier not in seen:
                                 seen.add(identifier)
                                 deduplicated_list.append(item)
@@ -318,10 +364,25 @@ def on_video_clicked(button, self, entry, header):
                 matched_formats = remove_duplicates_from_lists(matched_formats, 2)
 
                 options_available = False
+                only_original_audio_track_checkbuttons = []
+                non_original_audio_track_rows = []
+
+                def add_original_audio_track_filter(page):
+                    filter_group = Adw.PreferencesGroup()
+                    filter_row = Adw.ActionRow(title=_("Only show the original audio track"))
+                    checkbutton = Gtk.CheckButton()
+                    checkbutton.set_active(only_original_audio_tracks)
+                    filter_row.add_suffix(checkbutton)
+                    filter_row.set_activatable_widget(checkbutton)
+                    filter_group.add(filter_row)
+                    page.add(filter_group)
+                    only_original_audio_track_checkbuttons.append(checkbutton)
 
                 if len(matched_formats) > 0:
                     page_video_and_audio = Adw.PreferencesPage(title=_("Video and audio"), icon_name="media-playback-start-symbolic")
                     video_download_options_preferences_dialog.add(page_video_and_audio)
+                    if is_youtube and multiple_audio_languages:
+                        add_original_audio_track_filter(page_video_and_audio)
                     group_video_and_audio = Adw.PreferencesGroup(title="\"" + video_title + "\" - " + uploader_name)
                     page_video_and_audio.add(group_video_and_audio)
 
@@ -340,6 +401,8 @@ def on_video_clicked(button, self, entry, header):
                 if len(audio_formats) > 0:
                     page_audio_only = Adw.PreferencesPage(title=_("Audio only"), icon_name="folder-music-symbolic")
                     video_download_options_preferences_dialog.add(page_audio_only)
+                    if is_youtube and multiple_audio_languages:
+                        add_original_audio_track_filter(page_audio_only)
                     group_audio_only = Adw.PreferencesGroup(title="\"" + video_title + "\" - " + uploader_name)
                     page_audio_only.add(group_audio_only)
 
@@ -360,7 +423,7 @@ def on_video_clicked(button, self, entry, header):
 
                     return title
 
-                def build_actionrow_subtitle(ext=None, filesize=None, video_bitrate=None, audio_bitrate=None, audio_ext=None, uncertain=False, combined_bitrate_text=None):
+                def build_actionrow_subtitle(ext=None, filesize=None, video_bitrate=None, audio_bitrate=None, audio_ext=None, uncertain=False, combined_bitrate_text=None, language=None):
                     parts = []
 
                     # Extensions - Video and audio
@@ -400,9 +463,12 @@ def on_video_clicked(button, self, entry, header):
                     if combined_bitrate_text and not (bitrate_video or bitrate_audio):
                         parts.append(_("Bitrate:") + " " + str(combined_bitrate_text))
 
+                    if language:
+                        parts.append(_("Audio language:") + " " + str(language))
+
                     return "  ·  ".join(parts)
 
-                def create_option_actionrow(self, group, title, subtitle, type, download_object, download_name, video_download_options_preferences_dialog, url, DownloadThread):
+                def create_option_actionrow(self, group, title, subtitle, type, download_object, download_name, video_download_options_preferences_dialog, url, DownloadThread, is_non_original_audio=False):
                     video_option_actionrow = Adw.ActionRow()
                     video_download_button = Gtk.Button(label=_("Download"))
                     video_download_button.add_css_class("suggested-action")
@@ -413,6 +479,10 @@ def on_video_clicked(button, self, entry, header):
                     video_option_actionrow.set_title(title)
                     video_option_actionrow.set_subtitle(subtitle)
                     video_option_actionrow.add_suffix(video_download_button)
+
+                    if is_non_original_audio and multiple_audio_languages:
+                        non_original_audio_track_rows.append(video_option_actionrow)
+                        video_option_actionrow.set_visible(not only_original_audio_tracks)
 
                     group.add(video_option_actionrow)
 
@@ -434,7 +504,12 @@ def on_video_clicked(button, self, entry, header):
                 # For audio only formats
                 for audio_only_format in audio_formats:
                     actionrow_title = build_actionrow_title(_("Audio only"))
-                    actionrow_subtitle = build_actionrow_subtitle(audio_only_format.get("ext"), audio_only_format.get("filesize"), audio_bitrate=audio_only_format.get("bitrate"))
+                    actionrow_subtitle = build_actionrow_subtitle(
+                        audio_only_format.get("ext"),
+                        audio_only_format.get("filesize"),
+                        audio_bitrate=audio_only_format.get("bitrate"),
+                        language=audio_only_format.get("language"),
+                    )
 
                     create_option_actionrow(self,
                         group_audio_only,
@@ -443,7 +518,8 @@ def on_video_clicked(button, self, entry, header):
                         "audio",
                         audio_only_format,
                         video_title,
-                        video_download_options_preferences_dialog, url, DownloadThread
+                        video_download_options_preferences_dialog, url, DownloadThread,
+                        is_non_original_audio=is_youtube and not audio_only_format.get("is_original_audio", True)
                     )
                 
                 # For complete (matched) formats
@@ -462,7 +538,8 @@ def on_video_clicked(button, self, entry, header):
                         audio_bitrate=(audio.get("bitrate") if audio else None),
                         audio_ext=(audio.get("ext") if audio else None),
                         uncertain=uncertain_flag,
-                        combined_bitrate_text=bitrate_text
+                        combined_bitrate_text=bitrate_text,
+                        language=(audio.get("language") if audio else vid.get("language"))
                     )
 
                     create_option_actionrow(self,
@@ -472,8 +549,38 @@ def on_video_clicked(button, self, entry, header):
                         "complete",
                         complete_format,
                         video_title,
-                        video_download_options_preferences_dialog, url, DownloadThread
+                        video_download_options_preferences_dialog, url, DownloadThread,
+                        is_non_original_audio=is_youtube and not (
+                            audio.get("is_original_audio", True) if audio else vid.get("is_original_audio", True)
+                        )
                     )
+
+                updating_audio_track_checkbuttons = False
+
+                def on_original_audio_track_toggled(checkbutton):
+                    nonlocal updating_audio_track_checkbuttons
+
+                    if updating_audio_track_checkbuttons:
+                        return
+
+                    show_only_original = checkbutton.get_active()
+                    updating_audio_track_checkbuttons = True
+                    try:
+                        self.appconf["yt_skip_ai_dubs"] = "1" if show_only_original else "0"
+
+                        for other_checkbutton in only_original_audio_track_checkbuttons:
+                            if other_checkbutton != checkbutton and other_checkbutton.get_active() != show_only_original:
+                                other_checkbutton.set_active(show_only_original)
+
+                        for row in non_original_audio_track_rows:
+                            row.set_visible(not show_only_original)
+
+                        self.save_appconf()
+                    finally:
+                        updating_audio_track_checkbuttons = False
+
+                for checkbutton in only_original_audio_track_checkbuttons:
+                    checkbutton.connect("toggled", on_original_audio_track_toggled)
             
             elif data.get("_type") == "playlist":
                 if data["entries"] and len(data["entries"]) > 0:
