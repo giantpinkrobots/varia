@@ -1,7 +1,7 @@
 {
   "name": "Varia Integrator",
   "description": "Route all downloads to Varia if it's running.",
-  "version": "1.5.6",
+  "version": "1.5.7",
   "icons": {
     "16": "icon16.png",
     "48": "icon48.png",
@@ -13,9 +13,11 @@
   "permissions": [
     "downloads",
     "storage",
-    "<all_urls>",
     "tabs",
     "cookies"
+  ],
+  "host_permissions": [
+    "<all_urls>"
   ],
   "manifest_version": 3,
   "background": {
