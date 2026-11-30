@@ -49,7 +49,7 @@ def start_tray_process(self, variaapp):
                             break
 
                     elif message == "quit":
-                        self.exitProgram(self, variaapp, False)
+                        GLib.idle_add(self.exitProgram, self, variaapp, False)
                         break
 
                 except:

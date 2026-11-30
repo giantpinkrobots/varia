@@ -40,10 +40,9 @@ def window_create_content(self):
     self.header_pause_button.set_halign(Gtk.Align.END)
     self.header_pause_button.connect("clicked", lambda button: self.pause_all(False))
     
-    header_box.append(self.total_download_speed_label)
-    header_box.append(self.header_pause_button)
-    
     if self.use_ssd: # Don't use Adw.HeaderBar on Windows
+        header_box.append(self.total_download_speed_label)
+        header_box.append(self.header_pause_button)
         header_box.prepend(self.header_show_sidebar_button_revealer)
         header_box.set_margin_top(4)
         header_box.set_margin_bottom(4)
@@ -54,20 +53,26 @@ def window_create_content(self):
 
     elif (os.uname().sysname == 'Darwin'):
         header_toolbar = Adw.ToolbarView()
-        gtk_headerbar = Gtk.HeaderBar()
-        gtk_headerbar.set_decoration_layout("")
-        gtk_headerbar.set_title_widget(header_box)
-        header_toolbar.add_top_bar(gtk_headerbar)
+        self.mac_header_bar = Adw.HeaderBar()
+        self.mac_header_bar.set_show_end_title_buttons(False)
+        self.mac_header_bar.pack_start(self.header_show_sidebar_button_revealer)
+        self.mac_header_bar.set_title_widget(self.total_download_speed_label)
+        self.mac_header_bar.pack_end(self.header_pause_button)
+        header_toolbar.add_top_bar(self.mac_header_bar)
         header_toolbar.set_content(self.content_box)
 
-        self.mac_header_empty_space = Gtk.Box()
-        self.mac_header_empty_space.set_margin_start(84)
-        self.mac_header_empty_space.set_visible(False)
-        header_box.prepend(self.header_show_sidebar_button_revealer)
-        header_box.prepend(self.mac_header_empty_space)
+        self.mac_dialog_count = 0
+        self.overlay_split_view.connect(
+            "notify::show-sidebar",
+            lambda *_: self.update_mac_title_buttons()
+        )
+
         self.overlay_split_view.set_content(header_toolbar)
+        self.update_mac_title_buttons()
 
     else:
+        header_box.append(self.total_download_speed_label)
+        header_box.append(self.header_pause_button)
         header_bar = Adw.HeaderBar()
         header_bar.add_css_class('flat')
 

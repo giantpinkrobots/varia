@@ -28,7 +28,7 @@ from window.sidebar import window_create_sidebar
 from window.content import window_create_content
 from window.updater import windows_updater
 from window.drag_and_drop import on_drag_enter, on_drag_leave, on_file_drop
-from window.window_management import on_window_resize, apply_window_resize, save_window_size
+from window.window_management import on_window_resize, apply_window_resize, save_window_size, update_mac_title_buttons
 
 from tray.start_tray_process import start_tray_process
 from initiate import initiate
@@ -52,6 +52,7 @@ class MainWindowBase:
     on_window_resize = on_window_resize
     apply_window_resize = apply_window_resize
     save_window_size = save_window_size
+    update_mac_title_buttons = update_mac_title_buttons
 
     set_speed_limit = set_speed_limit
     set_aria2c_download_directory = set_aria2c_download_directory
@@ -589,7 +590,7 @@ class MyApp(Adw.Application):
         arguments = []
 
         for item in files:
-            arguments.append(item.get_path())
+            arguments.append(item.get_path() or item.get_uri())
         
         self.add_downloads(arguments)
 
@@ -639,6 +640,7 @@ class MyApp(Adw.Application):
             class AdwDialogForMac(Adw.Dialog):
                 def __init__(self, **kwargs):
                     super().__init__(**kwargs)
+                    self._mac_title_buttons_hidden = False
                     self.connect_after("realize", self.dialog_show)
                     self.connect_after("closed", self.dialog_close)
             
@@ -648,11 +650,23 @@ class MyApp(Adw.Application):
                     super().present(parent)
                     
                 def dialog_show(self, dialog):
-                    self.get_root().sidebar_header_bar.set_show_start_title_buttons(False)
+                    if self._mac_title_buttons_hidden:
+                        return
+
+                    window = self.get_root()
+                    self._mac_window = window
+                    self._mac_title_buttons_hidden = True
+                    window.mac_dialog_count += 1
+                    window.update_mac_title_buttons()
 
                 def dialog_close(self, dialog):
-                    if self._parentwidget == self.get_root():
-                        self._parentwidget.sidebar_header_bar.set_show_start_title_buttons(True)
+                    if not self._mac_title_buttons_hidden:
+                        return
+
+                    window = self._mac_window
+                    self._mac_title_buttons_hidden = False
+                    window.mac_dialog_count -= 1
+                    window.update_mac_title_buttons()
     
             Adw.Dialog = AdwDialogForMac
 
@@ -766,6 +780,9 @@ def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkg
     
     if os.name == 'nt':
         appconf['use_ssd'] = '1'
+
+    elif os.uname().sysname == 'Darwin':
+        appconf['use_tray'] = '1'
    
     global use_ssd
     global application_window
