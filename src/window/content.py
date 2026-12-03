@@ -4,7 +4,6 @@ from stringstorage import gettext as _
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Gtk, Adw
-import threading
 
 def window_create_content(self):
     scrolled_window = Gtk.ScrolledWindow()

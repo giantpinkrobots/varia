@@ -1,5 +1,4 @@
 import gi
-import os
 import requests
 import flag
 import threading
@@ -9,7 +8,6 @@ gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Gtk, Adw, GLib, Gio, GObject, Pango
 from stringstorage import gettext as _
-from urllib.parse import unquote
 import libtorrent as lt
 
 def show_download_details_dialog(button, self, download_item):

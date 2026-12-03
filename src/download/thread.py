@@ -10,7 +10,6 @@ from stringstorage import gettext as _
 from yt_dlp import YoutubeDL
 import re
 import base64
-import multiprocessing as multiprocessing
 import math
 import subprocess
 import pathlib
@@ -799,7 +798,7 @@ class DownloadThread(threading.Thread):
                 try:
                     os.remove(file_path)
 
-                except Exception as e:
+                except Exception:
                     pass
 
     def save_state(self):

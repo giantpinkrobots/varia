@@ -6,7 +6,6 @@ from gi.repository import Gtk, Adw, GLib
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import os
-import time
 import yt_dlp
 import base64
 import json

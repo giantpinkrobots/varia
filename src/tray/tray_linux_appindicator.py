@@ -44,7 +44,7 @@ class TrayHelper:
 
 def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    helper = TrayHelper(sys.argv[1], sys.argv[2])
+    TrayHelper(sys.argv[1], sys.argv[2])
     Gtk.main()
 
 if __name__ == "__main__":

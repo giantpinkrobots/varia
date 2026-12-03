@@ -9,7 +9,6 @@ import os
 import threading
 import subprocess
 from operator import itemgetter
-import re
 import stringstorage
 import atexit
 import signal

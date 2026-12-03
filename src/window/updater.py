@@ -68,7 +68,6 @@ def start_update_check(variaVersion, app, variaapp, checking_dialog, mode):
 
             except:
                 time.sleep(0.5)
-                pass
 
     else:
         latest_release_available = "failed"

@@ -25,7 +25,6 @@ def set_autostart():
 def unset_autostart():
     if os.name == 'nt':
         import winreg
-        import sys
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, win_reg_key_path, 0, winreg.KEY_SET_VALUE) as key:
                 winreg.DeleteValue(key, "VariaAutostart")
