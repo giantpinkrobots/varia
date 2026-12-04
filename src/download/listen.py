@@ -107,41 +107,33 @@ def listen_to_aria2(self, variaapp):
 
 def deal_with_simultaneous_download_limit(self):
     while self.terminating == False:
-        downloads_to_be_processed = []
-        
-        for download in self.downloads:
+        limit = int(self.appconf["download_simultaneous_amount"])
+        active_downloads = []
+
+        for download in list(self.downloads):
             try:
-                if download and not download.paused:
-                    downloads_to_be_processed.append(download)
+                # Completed, seeding and failed downloads don't take up a slot.
+                # Downloads paused by this limit stay in the queue so they can be resumed later.
+                if download and download.is_complete == False and download.cancelled == False and \
+                    (download.paused == False or download.paused_because_exceeds_limit == True):
+
+                    active_downloads.append(download)
 
             except:
                 pass
 
-        i = int(self.appconf["download_simultaneous_amount"])
-        while i < len(downloads_to_be_processed):
-            if downloads_to_be_processed[i].paused == False and \
-                downloads_to_be_processed[i].paused_because_exceeds_limit == False:
+        for i, download in enumerate(active_downloads):
+            if i < limit:
+                if download.paused == True and download.paused_because_exceeds_limit == True:
+                    download.resume()
+                    download.paused_because_exceeds_limit = False
 
-                downloads_to_be_processed[i].pause()
-                GLib.idle_add(downloads_to_be_processed[i].show_message, _("Simultaneous download limit exceeded, waiting."))
-                downloads_to_be_processed[i].paused_because_exceeds_limit = True
+            elif download.paused == False:
+                download.pause(save=False)
+                GLib.idle_add(download.show_message, _("Simultaneous download limit exceeded, waiting."))
+                download.paused_because_exceeds_limit = True
+                download.save_state()
 
-            i += 1
-        
-        i = 0
-        limit = int(self.appconf["download_simultaneous_amount"])
-        if limit > len(downloads_to_be_processed):
-            limit = len(downloads_to_be_processed)
-
-        while i < limit:
-            if downloads_to_be_processed[i].paused == True and \
-                downloads_to_be_processed[i].paused_because_exceeds_limit == True:
-
-                downloads_to_be_processed[i].resume()
-                downloads_to_be_processed[i].paused_because_exceeds_limit = False
-            
-            i += 1
-        
         time.sleep(0.5)
 
 def add_download_to_ui(self, download_item_to_be_added, variaapp, mode, notification):

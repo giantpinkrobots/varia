@@ -855,7 +855,7 @@ class DownloadThread(threading.Thread):
                 'filename': download_file_name,
                 'type': download_type,
                 'video_options': json.dumps(self.video_options),
-                'paused': self.paused,
+                'paused': self.paused and not self.paused_because_exceeds_limit, # Downloads waiting for a free slot are queued again on restart
                 'index': self.runtime.downloads.index(self),
                 'dir': download_dir,
                 'percentage': math.floor(self.percentage_number),
