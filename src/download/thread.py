@@ -98,6 +98,7 @@ class DownloadThread(threading.Thread):
         self.torrent_instance = None
 
         self.state_file = ""
+        self.state_lock = threading.RLock()
         self.is_complete = False
         self.paused = paused
         self.currently_downloading = False
@@ -604,7 +605,6 @@ class DownloadThread(threading.Thread):
             if temp_file and temp_file not in self.download_temp_files:
                 self.download_temp_files.append(temp_file)
                 self.video_options["temp_files"] = json.dumps(self.download_temp_files)
-                os.remove(self.state_file)
                 self.save_state()
 
             if self.video_download_is_playlist == False and self.video_download_progress_previous > progress + 50:
@@ -803,6 +803,11 @@ class DownloadThread(threading.Thread):
                     pass
 
     def save_state(self):
+        # Called from the UI thread, the download thread and the simultaneous download limit thread
+        with self.state_lock:
+            self._save_state()
+
+    def _save_state(self):
         if self.download and self.is_complete == False:
             if self.video_download_is_playlist:
                 download_type = "playlist"
@@ -856,18 +861,19 @@ class DownloadThread(threading.Thread):
                 'gid': self.download_gid
             }
             
-            if os.path.isfile(os.path.join(self.runtime.appdir, f'{save_filename}.varia')):
-                os.remove(os.path.join(self.runtime.appdir, f'{save_filename}.varia'))
+            state_file_path = os.path.join(self.runtime.appdir, f'{save_filename}.varia')
 
-            with open(os.path.join(self.runtime.appdir, f'{save_filename}.varia'), 'w') as f:
+            # Write to a temporary file and swap it in, so the state file is never missing or half-written
+            with open(f'{state_file_path}.tmp', 'w') as f:
                 json.dump(state, f)
+            os.replace(f'{state_file_path}.tmp', state_file_path)
 
             print ("State saved for download.")
 
             if self.runtime.terminating == True:
                 self.cancelled = True
             
-            self.state_file = os.path.join(self.runtime.appdir, f'{save_filename}.varia')
+            self.state_file = state_file_path
     
     def extract_archive(self):
         self.emit_event("extraction_started")
