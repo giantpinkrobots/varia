@@ -458,7 +458,8 @@ class DownloadThread(threading.Thread):
                     return
 
                 finally:
-                    if quit_before_success == False and self.video_object['status'] == "finished":
+                    # video_object stays None if yt-dlp skipped the download (e.g. file already exists)
+                    if quit_before_success == False and (self.video_object is None or self.video_object['status'] == "finished"):
                         self.set_complete()
 
             self.youtubedl_thread = threading.Thread(target=youtubedl_download_start)
