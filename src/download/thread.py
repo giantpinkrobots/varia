@@ -10,6 +10,7 @@ from stringstorage import gettext as _
 from yt_dlp import YoutubeDL
 import re
 import base64
+import hashlib
 import multiprocessing as multiprocessing
 import math
 import subprocess
@@ -837,11 +838,11 @@ class DownloadThread(threading.Thread):
                     print("Timed out waiting for torrent resume data; keeping the previous saved state.")
                     return
                     
-                save_filename = base64.b64encode(self.url.encode('ascii')).decode('ascii').replace("/", "")[-20:]
+                save_filename = hashlib.sha256(self.url.encode('utf-8')).hexdigest()[:32]
                 download_file_name = base64.b64encode(resume_data).decode("ascii")
 
             elif self.mode == "video":
-                save_filename = base64.b64encode(self.url.encode('ascii')).decode('ascii').replace("/", "")[-20:]
+                save_filename = hashlib.sha256(self.url.encode('utf-8')).hexdigest()[:32]
                 download_file_name = self.downloadname
 
             state = {

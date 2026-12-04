@@ -11,6 +11,7 @@ class FileNode(GObject.Object):
     name = GObject.Property(type=str)
     is_dir = GObject.Property(type=bool, default=False)
     selected = GObject.Property(type=bool, default=True)
+    inconsistent = GObject.Property(type=bool, default=False)
     file_index = GObject.Property(type=int, default=-1)
 
     def __init__(self, name, is_dir=False, parent=None, file_index=-1):
@@ -80,6 +81,11 @@ def torrent_select_files_dialog(self, parent):
         updating = True
 
         node = button._node
+
+        if node is None:
+            updating = False
+            return
+
         new_value = button.get_active()
         set_selected_recursive(node, new_value)
 
@@ -105,15 +111,15 @@ def torrent_select_files_dialog(self, parent):
         
         if selected == total:
             parent.props.selected = True
-            parent._checkbox.set_inconsistent(False)
+            parent.props.inconsistent = False
 
         elif selected == 0:
             parent.props.selected = False
-            parent._checkbox.set_inconsistent(False)
+            parent.props.inconsistent = False
 
         else:
             parent.props.selected = True
-            parent._checkbox.set_inconsistent(True)
+            parent.props.inconsistent = True
 
         if parent.parent:
             update_parent_state(parent.parent)
@@ -126,7 +132,7 @@ def torrent_select_files_dialog(self, parent):
                 child = node.children.get_item(i)
                 set_selected_recursive(child, value)
             
-            node._checkbox.set_inconsistent(False)
+            node.props.inconsistent = False
 
     def setup(factory, list_item):
         expander = Gtk.TreeExpander()
@@ -158,23 +164,39 @@ def torrent_select_files_dialog(self, parent):
 
         label.set_label(node.name)
 
-        checkbox.bind_property(
-            "active",
-            node,
-            "selected",
-            GObject.BindingFlags.BIDIRECTIONAL
-        )
-
-        # Block the signal handler temporarily to prevent it from firing when we set the active state based on the node's selected property
+        # Block the signal handler temporarily to prevent it from firing when we sync the checkbox state from the node
         checkbox.handler_block(checkbox._handler_id)
-        checkbox.set_active(node.selected)
+        checkbox._bindings = [
+            node.bind_property(
+                "selected",
+                checkbox,
+                "active",
+                GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE
+            ),
+            node.bind_property(
+                "inconsistent",
+                checkbox,
+                "inconsistent",
+                GObject.BindingFlags.SYNC_CREATE
+            ),
+        ]
         checkbox.handler_unblock(checkbox._handler_id)
 
         checkbox._node = node
-        node._checkbox = checkbox
+
+    def unbind(factory, list_item):
+        # Rows get recycled while scrolling / collapsing, so drop the old bindings
+        checkbox = list_item.get_child().get_child().get_first_child()
+
+        for binding in getattr(checkbox, "_bindings", []):
+            binding.unbind()
+
+        checkbox._bindings = []
+        checkbox._node = None
 
     factory.connect("setup", setup)
     factory.connect("bind", bind)
+    factory.connect("unbind", unbind)
 
     def get_selected_files(root_store):
         selected_files = []
