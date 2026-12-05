@@ -3,6 +3,7 @@
 _build
 .flatpak-builder
 /src/__pycache__
+/src/updater-function-enabled
 /src/download/__pycache__
 /src/window/__pycache__
 /src/tray/__pycache__

@@ -15,7 +15,7 @@ update_download_progress = 0
 def windows_updater(bannerButton, app, variaapp, parentWindow, variaVersion, mode): # This is actually for Windows and Mac
     if mode == 1:
         if parentWindow is not None:
-            parentWindow.close()
+            GLib.idle_add(parentWindow.close)
 
         # Show checking for updates dialog
         checking_dialog = Adw.AlertDialog()
@@ -32,7 +32,7 @@ def windows_updater(bannerButton, app, variaapp, parentWindow, variaVersion, mod
         checking_dialog_label.add_css_class("title-1")
         checking_dialog_box.append(checking_dialog_label)
         checking_dialog.set_can_close(False)
-        checking_dialog.present(app)
+        GLib.idle_add(checking_dialog.present, app)
 
     else:
         checking_dialog = None
@@ -100,7 +100,7 @@ def start_update_check(variaVersion, app, variaapp, checking_dialog, mode):
 
     if checking_dialog != None:
         checking_dialog.set_can_close(True)
-        checking_dialog.close()
+        GLib.idle_add(checking_dialog.close)
 
     if latest_release_available != variaVersion and latest_release_available != "failed":
         if mode == 1:
@@ -116,7 +116,7 @@ def show_update_question_dialog(update_pressed, binary_url, latest_release_avail
     update_question_dialog.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
     update_question_dialog.connect("response", update_pressed, binary_url, latest_release_available, app, variaapp)
     update_question_dialog.set_close_response("no")
-    update_question_dialog.present(app)
+    GLib.idle_add(update_question_dialog.present, app)
 
 def show_update_available_banner(windows_updater, app, variaapp, variaVersion):
     app.update_available_banner = Adw.Banner(title=_("Update available"))
@@ -131,7 +131,7 @@ def show_update_available_banner(windows_updater, app, variaapp, variaVersion):
 
 def update_pressed(dialog, response_id, binary_url, latest_release_available, app, variaapp):
     dialog.set_can_close(True)
-    dialog.close()
+    GLib.idle_add(dialog.close)
     dialog = None
     
     if response_id == "no":
@@ -159,7 +159,7 @@ def update_pressed(dialog, response_id, binary_url, latest_release_available, ap
         update_downloading_dialog_box.append(update_downloading_dialog_progress_bar)
 
         update_downloading_dialog.set_can_close(False)
-        update_downloading_dialog.present(app)
+        GLib.idle_add(update_downloading_dialog.present, app)
         
         def download_update():
             global update_download_progress
@@ -198,11 +198,11 @@ def update_pressed(dialog, response_id, binary_url, latest_release_available, ap
                 except:
                     pass
             
-            update_downloading_dialog.set_can_close(True)
-            update_downloading_dialog.close()
+            GLib.idle_add(update_downloading_dialog.set_can_close, True)
+            GLib.idle_add(update_downloading_dialog.close)
             
             if process.returncode == 0:
-                update_downloading_dialog_progress_bar.set_fraction(100)
+                GLib.idle_add(update_downloading_dialog_progress_bar.set_fraction, 100)
                 app.update_executable = os.path.join(app.appconf['download_directory'], "variaUpdate-" + latest_release_available + out_file_extension)
                 app.exitProgram(variaapp, variaapp, background=False)
             else:
@@ -210,7 +210,7 @@ def update_pressed(dialog, response_id, binary_url, latest_release_available, ap
                 dialog.set_body(_("Download failed."))
                 dialog.add_response("ok",  _("OK"))
                 dialog.set_close_response("ok")
-                dialog.present(app)
+                GLib.idle_add(dialog.present, app)
 
         thread = threading.Thread(target=download_update, daemon=True)
         thread.start()
