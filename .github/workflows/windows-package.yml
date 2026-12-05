@@ -1,11 +1,17 @@
+
 name: Build for Windows (Installer and Portable)
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 360
 
     steps:
       - name: Checkout source
@@ -21,33 +27,121 @@ jobs:
         shell: msys2 {0}
         run: |
           bash ./windows/build.sh -u
-      
-      - name: Move Inno script to root
+
+      - name: Upload unsigned Varia executable
+        id: upload-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: varia-unsigned-app
+          path: src/dist/variamain/variamain.exe
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Sign Varia executable
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: varia
+          signing-policy-slug: test-signing
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 14400
+          output-artifact-directory: signed-app
+
+      - name: Verify and install signed Varia executable
+        shell: pwsh
         run: |
-          mv ./windows/actions-inno-install-script.iss ./
+          $signedExe = "signed-app/variamain.exe"
+          $targetExe = "src/dist/variamain/variamain.exe"
+
+          if (!(Test-Path $signedExe)) {
+            throw "SignPath did not return variamain.exe"
+          }
+
+          $signature = Get-AuthenticodeSignature -LiteralPath $signedExe
+
+          if ($signature.Status -ne "Valid") {
+            throw "Varia executable signature is invalid: $($signature.Status)"
+          }
+
+          Write-Host "Varia executable signature:"
+          Write-Host "  Status: $($signature.Status)"
+          Write-Host "  Signer: $($signature.SignerCertificate.Subject)"
+
+          Copy-Item $signedExe $targetExe -Force
+
+      - name: Move Inno script to root
+        shell: pwsh
+        run: |
+          Move-Item ./windows/actions-inno-install-script.iss ./
 
       - name: Compile .ISS to .EXE Installer
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.7
         with:
           path: actions-inno-install-script.iss
 
-      - name: Create portable zip archive
+      - name: Upload unsigned installer
+        id: upload-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: varia-unsigned-installer
+          path: output/varia-windows-setup-amd64.exe
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Sign Inno Setup installer
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: varia
+          signing-policy-slug: test-signing
+          github-artifact-id: ${{ steps.upload-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 14400
+          output-artifact-directory: signed-installer
+
+      - name: Verify signed installer
+        shell: pwsh
         run: |
-          del src\dist\variamain\updater-function-enabled
-          powershell Compress-Archive -Path src\dist\variamain\* -DestinationPath varia-windows-portable-amd64.zip
+          $signedExe = "signed-installer/varia-windows-setup-amd64.exe"
+
+          if (!(Test-Path $signedExe)) {
+            throw "SignPath did not return the installer"
+          }
+
+          $signature = Get-AuthenticodeSignature -LiteralPath $signedExe
+
+          if ($signature.Status -ne "Valid") {
+            throw "Installer signature is invalid: $($signature.Status)"
+          }
+
+          Write-Host "Installer signature:"
+          Write-Host "  Status: $($signature.Status)"
+          Write-Host "  Signer: $($signature.SignerCertificate.Subject)"
+
+      - name: Create portable zip archive
+        shell: pwsh
+        run: |
+          Remove-Item src/dist/variamain/updater-function-enabled -Force
+
+          Compress-Archive `
+            -Path src/dist/variamain/* `
+            -DestinationPath varia-windows-portable-amd64.zip
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: Varia-Windows-Installer
-          path: |
-            output/varia-windows-setup-amd64.exe
+          path: signed-installer/varia-windows-setup-amd64.exe
+          if-no-files-found: error
           compression-level: 9
 
       - name: Upload Windows portable
         uses: actions/upload-artifact@v4
         with:
           name: Varia-Windows-Portable
-          path: |
-            varia-windows-portable-amd64.zip
+          path: varia-windows-portable-amd64.zip
+          if-no-files-found: error
           compression-level: 9
