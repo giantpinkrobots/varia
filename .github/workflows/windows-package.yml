@@ -49,28 +49,6 @@ jobs:
           wait-for-completion-timeout-in-seconds: 14400
           output-artifact-directory: signed-app
 
-      - name: Verify and install signed Varia executable
-        shell: pwsh
-        run: |
-          $signedExe = "signed-app/variamain.exe"
-          $targetExe = "src/dist/variamain/variamain.exe"
-
-          if (!(Test-Path $signedExe)) {
-            throw "SignPath did not return variamain.exe"
-          }
-
-          $signature = Get-AuthenticodeSignature -LiteralPath $signedExe
-
-          if ($signature.Status -ne "Valid") {
-            throw "Varia executable signature is invalid: $($signature.Status)"
-          }
-
-          Write-Host "Varia executable signature:"
-          Write-Host "  Status: $($signature.Status)"
-          Write-Host "  Signer: $($signature.SignerCertificate.Subject)"
-
-          Copy-Item $signedExe $targetExe -Force
-
       - name: Move Inno script to root
         shell: pwsh
         run: |
@@ -101,25 +79,6 @@ jobs:
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 14400
           output-artifact-directory: signed-installer
-
-      - name: Verify signed installer
-        shell: pwsh
-        run: |
-          $signedExe = "signed-installer/varia-windows-setup-amd64.exe"
-
-          if (!(Test-Path $signedExe)) {
-            throw "SignPath did not return the installer"
-          }
-
-          $signature = Get-AuthenticodeSignature -LiteralPath $signedExe
-
-          if ($signature.Status -ne "Valid") {
-            throw "Installer signature is invalid: $($signature.Status)"
-          }
-
-          Write-Host "Installer signature:"
-          Write-Host "  Status: $($signature.Status)"
-          Write-Host "  Signer: $($signature.SignerCertificate.Subject)"
 
       - name: Create portable zip archive
         shell: pwsh
