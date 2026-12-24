@@ -15,14 +15,14 @@ def on_download_clicked(button, self, entry, downloadname, download, mode, video
     else:
         url = entry.get_text()
         entry.set_text("")
-    
+
     if isinstance(video_options, str):
         video_options = json.loads(video_options)
 
     if url:
         if downloadname:
             download_item = create_actionrow(self, downloadname)
-        
+
         else:
             download_item = create_actionrow(self, url)
 
@@ -33,7 +33,7 @@ def on_download_clicked(button, self, entry, downloadname, download, mode, video
 
         if paused == False:
             self.all_paused = False
-    
+
     return download_thread
 
 def start_download_thread(app, download_item, url, downloadname, download, mode, video_options, paused, dir, percentage, gid):
@@ -78,10 +78,15 @@ def apply_download_event(app, download_item, download_thread, event, payload):
 
     elif event == "pause_button":
         paused = payload["paused"]
-        download_item.pause_button.get_child().set_from_icon_name(
-            "media-playback-start-symbolic" if paused else "media-playback-pause-symbolic"
-        )
-        download_item.pause_button.set_tooltip_text(_("Resume") if paused else _("Pause"))
+
+        if paused:
+            download_item.pause_button.get_child().set_from_icon_name("media-playback-start-symbolic")
+            download_item.pause_button.set_tooltip_text(_("Resume"))
+            download_item.paused_because_exceeds_limit = False
+
+        else:
+            download_item.pause_button.get_child().set_from_icon_name("media-playback-pause-symbolic")
+            download_item.pause_button.set_tooltip_text(_("Pause"))
 
     elif event == "download_type":
         icon_name = {

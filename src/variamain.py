@@ -35,7 +35,7 @@ from notification_handler import show_notification
 
 global start_varia_server
 global send_to_varia_instance
-from server import start_varia_server, send_to_varia_instance
+from server import start_varia_server, send_to_varia_instance, set_myapp
 
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
@@ -122,7 +122,7 @@ class MainWindowBase:
 
         if aria2_connection_successful == -1:
             return
-        
+
         self.super_secret_key_combo_held_keys = set()
         self.super_secret_key_combo_timer = None
 
@@ -201,7 +201,7 @@ class MainWindowBase:
         # Use server side decorations on Windows because tiling doesn't work well otherwise:
         if self.use_ssd:
             os.environ['GTK_CSD'] = '0'
-        
+
         # Updater for Windows and Mac:
         if (os.name == 'nt' or os.uname().sysname == 'Darwin') and self.appconf["check_for_updates_on_startup_enabled"] == '1' and os.path.exists("./updater-function-enabled"):
             windows_updater(None, self, variaapp, None, variaVersion, 0)
@@ -345,7 +345,7 @@ class MainWindowBase:
                             if download_thread.video_status == "error":
                                 self.download_rows[download_thread].set_visible(self.download_rows[download_thread].is_visible)
                 self.filter_button_show_failed.set_active(True)
-    
+
     def show_snap_permissions_required_dialog(self):
         dialog_commands_label = Gtk.Label()
         dialog_commands_label.set_wrap(True)
@@ -375,7 +375,7 @@ class MainWindowBase:
             self.exitProgram(self, variaapp, False)
 
         return True
-    
+
     def super_secret_key_combo_key_pressed(self, controller, keyval, keycode, state):
         self.super_secret_key_combo_held_keys.add(keyval)
         self.check_for_super_secret_key_combo()
@@ -428,7 +428,7 @@ class MainWindowBase:
             secret_switchrow_use_ssd.connect("notify::active", self.on_secret_switch_use_ssd)
             if self.appconf["use_ssd"] == '1':
                 secret_switchrow_use_ssd.set_active("active")
-            
+
             secret_switchrow_use_kde_css = Adw.SwitchRow()
             secret_switchrow_use_kde_css.set_title("Use KDE Plasma Theme Colors")
             if "FLATPAK_ID" in os.environ:
@@ -444,13 +444,13 @@ class MainWindowBase:
 
             GLib.idle_add(super_secret_dialog.present, self)
             GLib.timeout_add(25000, self.remove_super_secret_message)
-        
+
         return GLib.SOURCE_REMOVE
-    
+
     def remove_super_secret_message(self):
         self.sidebar_content_box.remove(self.sidebar_golden_torizo)
         self.sidebar_golden_torizo = None
-    
+
     def on_secret_switch_use_ssd(self, switch, state):
         state = switch.get_active()
         if state:
@@ -459,7 +459,7 @@ class MainWindowBase:
             self.appconf["use_ssd"] = '0'
 
         self.save_appconf()
-    
+
     def on_secret_switch_use_kde_css(self, switch, state):
         state = switch.get_active()
         if state:
@@ -470,7 +470,7 @@ class MainWindowBase:
             self.gtk_load_css(load=False)
 
         self.save_appconf()
-    
+
     def gtk_load_css(self, css=None, load=True):
         if load:
             if css is not None:
@@ -487,7 +487,7 @@ class MainWindowBase:
                     self.gtk_css_prover,
                     Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
                 )
-        
+
         else:
             if self.gtk_css_prover is not None:
                 Gtk.StyleContext.remove_provider_for_display(
@@ -533,10 +533,10 @@ class MainWindowBase:
                 self.pause_all(False)
                 self.aria2_instance.send_rpc_request("aria2.shutdown")
                 exiting_dialog_timeout_ms = 3500 # If we're quitting aria2
-            
+
             else:
                 exiting_dialog_timeout_ms = 0
-            
+
             exiting_dialog = Adw.AlertDialog()
             exiting_dialog_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=25)
             exiting_dialog.set_child(exiting_dialog_box)
@@ -554,7 +554,7 @@ class MainWindowBase:
             GLib.idle_add(exiting_dialog.present, self)
 
             GLib.timeout_add(exiting_dialog_timeout_ms, self.quit_after_waiting, exiting_dialog)
-    
+
     def quit_after_waiting(self, exiting_dialog):
         exiting_dialog.force_close()
         self.save_window_size()
@@ -584,14 +584,29 @@ class MyApp(Adw.Application):
         quit_action.connect("activate", self.quit_action)
         self.add_action(quit_action)
         self.initiated = False
-    
+
     def do_open(self, files, *args):
         arguments = []
 
         for item in files:
-            arguments.append(item.get_path() or item.get_uri())
-        
-        self.add_downloads(arguments)
+            path = item.get_path() or item.get_uri()
+            if path:
+                arguments.append(path)
+
+        print(f"do_open called with arguments: {arguments}")
+
+        if arguments:
+            try:
+                self.add_downloads(arguments)
+
+            except Exception as e:
+                print(f"Direct call failed: {e}. Falling back to idle_add.")
+                GLib.idle_add(self.add_downloads, arguments)
+
+        if hasattr(self, 'win'):
+            self.win.present()
+        else:
+            self.activate()
 
     def on_activate(self, app, appdir, appconf, first_run, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkgdatadir, arguments):
         if not hasattr(self, 'win'):
@@ -607,7 +622,7 @@ class MyApp(Adw.Application):
 
         if len(arguments) > 0:
             self.add_downloads(arguments)
-        
+
         if self.win.use_ssd:
             # On Windows we use Gtk.ApplicationWindow which causes an issue where the dialogs that are shown on top
             # don't seem to disable (unfocus) the window/widget below - even if it does. So we manually override
@@ -618,16 +633,16 @@ class MyApp(Adw.Application):
                     super().__init__(**kwargs)
                     self.connect_after("realize", dialog_show)
                     self.connect_after("closed", dialog_close)
-            
+
                 def present(self, parent=None):
                     if parent is not None:
                         self._parentwidget = parent
                     super().present(parent)
-            
+
             def dialog_show(dialog):
                 if dialog._parentwidget:
                     dialog._parentwidget.set_sensitive(False)
-            
+
             def dialog_close(dialog):
                 if dialog._parentwidget:
                     dialog._parentwidget.set_sensitive(True)
@@ -642,12 +657,12 @@ class MyApp(Adw.Application):
                     self._mac_title_buttons_hidden = False
                     self.connect_after("realize", self.dialog_show)
                     self.connect_after("closed", self.dialog_close)
-            
+
                 def present(self, parent=None):
                     if parent is not None:
                         self._parentwidget = parent
                     super().present(parent)
-                    
+
                 def dialog_show(self, dialog):
                     if self._mac_title_buttons_hidden:
                         return
@@ -666,7 +681,7 @@ class MyApp(Adw.Application):
                     self._mac_title_buttons_hidden = False
                     window.mac_dialog_count -= 1
                     window.update_mac_title_buttons()
-    
+
             Adw.Dialog = AdwDialogForMac
 
     def add_downloads(self, arguments):
@@ -678,14 +693,14 @@ class MyApp(Adw.Application):
                     if torrent_not_enabled_error_shown == False:
                         show_torrent_not_enabled_error(self.win)
                         torrent_not_enabled_error_shown = True
-                
+
                 else:
                     on_download_clicked(
                         None, self.win, item, item, None, "regular", None, False,
                         self.win.appconf["download_directory"], 0, None
                     )
-            
-            elif item.endswith(".torrent"):
+
+            elif item.lower().endswith(".torrent"):
                 add_torrent_file(self.win, item)
 
         self.win.present()
@@ -694,11 +709,10 @@ class MyApp(Adw.Application):
         self.win.quit_action_received(self)
 
 def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkgdatadir, arguments):
-    if os.name == 'nt' or os.uname().sysname == 'Darwin': # Varia server only used on Windows/Mac to send data to the already running instance.
-        if not start_varia_server():
-            send_to_varia_instance(arguments)
-            return
-            sys.exit()
+    if not start_varia_server():
+        send_to_varia_instance(arguments)
+        return
+        sys.exit()
 
     if "FLATPAK_ID" in os.environ:
         appdir = os.path.join('/var', 'data')
@@ -729,7 +743,7 @@ def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkg
             except:
                 print("Can't determine user directory. Falling back on the file directory.")
                 return os.path.dirname(os.path.realpath(__file__))
-    
+
     download_directory = default_download_directory()
 
     appconf = {
@@ -776,13 +790,13 @@ def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkg
         'use_kde_css': '0',
         'download_directory_always_ask': '0',
         'yt_skip_ai_dubs': '1'}
-    
+
     if os.name == 'nt':
         appconf['use_ssd'] = '1'
 
     elif os.uname().sysname == 'Darwin':
         appconf['use_tray'] = '1'
-   
+
     global use_ssd
     global application_window
 
@@ -804,15 +818,15 @@ def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkg
         first_run = False
         with open(os.path.join(appdir, 'varia.conf'), 'r') as f:
             appconf.update(json.load(f))
-        
+
         if os.path.exists(appconf['download_directory']) == False:
             appconf['download_directory'] = download_directory
             print("Download directory from config not found, reset to default.")
-        
+
         if appconf['torrent_download_directory_custom_enabled'] == '1' and os.path.exists(appconf['torrent_download_directory']) == False:
             appconf['torrent_download_directory'] = download_directory
             print("Torrent download directory from config not found, reset to default.")
-        
+
         if appconf['use_ssd'] == '1':
             use_ssd = True
             application_window = Gtk.ApplicationWindow
@@ -832,10 +846,11 @@ def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkg
     arguments = json.loads(arguments)
     global myapp
     myapp = MyApp(appdir, appconf, first_run, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkgdatadir, arguments, application_id="io.github.giantpinkrobots.varia", flags=Gio.ApplicationFlags.HANDLES_OPEN)
+    set_myapp(myapp)
 
     try:
         myapp.run()
-    
+
     finally: # Kill subprocesses if they're running (in case of a crash)
         stop_subprocesses_and_exit()
 
@@ -845,16 +860,16 @@ def global_exception_handler(exctype, value, tb):
 
 def stop_subprocesses_and_exit(*args):
     print("*** Varia has stopped ***")
-    
+
     if "tray_process_global" in locals() and tray_process_global.poll() is None:
         tray_process_global.kill()
         myapp.win.tray_connection_thread_stop = True
-    
+
     try:
         myapp.win.destroy()
         myapp.quit()
         sys.exit()
-    
+
     except:
         return
 

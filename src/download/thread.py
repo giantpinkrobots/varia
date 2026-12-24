@@ -76,10 +76,10 @@ class DownloadThread(threading.Thread):
 
         try:
             self.filepath = os.path.join(self.downloaddir, downloadname)
-        
+
         except:
             self.filepath = None
-        
+
         self.video_options = video_options
         if self.video_options == None:
             self.video_options = {}
@@ -131,7 +131,7 @@ class DownloadThread(threading.Thread):
                 pass
             self.emit_event("hide_row_controls")
             return
-        
+
         download_options = {}
 
         if self.url.lower().startswith("magnet:") or self.mode == "torrent": # Is torrent
@@ -148,7 +148,7 @@ class DownloadThread(threading.Thread):
 
                     else:
                         self.downloaddir = self.runtime.appconf["download_directory"]
-            
+
                 self.download_details['type'] = _("Torrent")
                 self.mode = "torrent"
 
@@ -216,11 +216,11 @@ class DownloadThread(threading.Thread):
             if self.download.gid:
                 if self.paused == False and self.runtime.scheduler_currently_downloading == False:
                     self.pause(True)
-                
+
                 elif self.paused:
                     self.pause(force=True, save=False)
                     print("Download added in paused state. | " + self.download.gid + "\n" + self.downloaddir + "\n" + self.url)
-                
+
                 else:
                     try:
                         self.download.resume()
@@ -231,7 +231,7 @@ class DownloadThread(threading.Thread):
 
             self.download_details['type'] = _("Regular")
             self.change_download_type_icon("regular")
-            
+
             self.previous_filename = ""
             self.emit_event("filter_downloads")
             download_began = False
@@ -256,14 +256,14 @@ class DownloadThread(threading.Thread):
                     if download_began == False and self.download.is_active:
                         self.emit_event("pause_button", paused=False)
                         download_began = True
-                    
+
                     if self.downloadname != self.download.name:
                         self.downloadname = self.download.name
                         self.save_state()
                         self.filepath = os.path.join(self.downloaddir, self.downloadname)
-                    
+
                     if self.downloadname:
-                        self.emit_event("filename", value=self.download.name)
+                        self.emit_event("filename", value=self.downloadname)
 
                     self.update_labels_and_things(None)
 
@@ -314,35 +314,42 @@ class DownloadThread(threading.Thread):
                     torrent_params.flags &= ~lt.torrent_flags.paused
                 self.torrent_instance = self.runtime.ltsession.add_torrent(torrent_params)
 
+                if self.paused:
+                    self.torrent_instance.pause()
+
             else:
                 if self.url.lower().startswith("magnet:"):
-                    torrent_params = {
-                        "save_path": self.downloaddir
-                    }
-
-                    self.torrent_instance = lt.add_magnet_uri(
-                        self.runtime.ltsession,
-                        self.url,
-                        torrent_params
-                    )
-
-                else:
-                    print(self.url)
-                    torrent_params = {
-                        "save_path": self.downloaddir,
-                        "ti": lt.torrent_info(self.url)
-                    }
-
+                    torrent_params = lt.parse_magnet_uri(self.url)
+                    torrent_params.save_path = self.downloaddir
+                    torrent_params.flags |= lt.torrent_flags.paused # Always start paused
                     self.torrent_instance = self.runtime.ltsession.add_torrent(torrent_params)
 
-                while(self.torrent_instance.status().has_metadata == False):
-                    continue
+                else:
+                    try:
+                        self.torrent_info = lt.torrent_info(self.url)
+                    except Exception as e:
+                        print(f"Error loading torrent file: {e}")
+                        self.set_failed(None, f"Failed to load torrent file: {e}")
+                        return
 
-                if self.torrent_instance.torrent_file():
-                    self.url = lt.make_magnet_uri(self.torrent_instance.torrent_file())
+                    self.select_torrent_files()
 
-                self.torrent_instance.pause()
-                self.select_torrent_files()
+                    if self.cancelled:
+                        return
+
+                    params = lt.add_torrent_params()
+                    params.torrent_info = self.torrent_info
+                    params.save_path = self.downloaddir
+                    params.info_hash = self.torrent_info.info_hash()
+                    params.flags |= lt.torrent_flags.paused # Always start paused
+
+                    if hasattr(self, 'selected_priorities'):
+                        params.priorities = self.selected_priorities
+
+                    self.torrent_instance = self.runtime.ltsession.add_torrent(params)
+
+                    if self.torrent_instance.torrent_file():
+                        self.url = lt.make_magnet_uri(self.torrent_instance.torrent_file())
 
             if self.paused == False and self.runtime.scheduler_currently_downloading == False:
                 self.pause(True)
@@ -355,7 +362,6 @@ class DownloadThread(threading.Thread):
 
             while (self.cancelled == False and self.runtime.terminating == False):
                 self.update_labels_and_things(None)
-
                 time.sleep(0.5)
 
         # Video/audio download, use yt_dlp:
@@ -382,9 +388,9 @@ class DownloadThread(threading.Thread):
 
                 if video_options_final['type'] == 0:
                     self.video_download_combined = True
-                
+
                 self.video_playlist_download_stage = 1
-            
+
             else:
                 self.change_download_type_icon("video")
 
@@ -421,17 +427,17 @@ class DownloadThread(threading.Thread):
 
             if self.retry == False:
                 self.save_state()
-            
+
             if self.paused == False and self.runtime.scheduler_currently_downloading == False:
                 self.pause(True)
-            
+
             elif self.paused:
                 self.pause(force=True, save=False)
-            
+
             else:
                 self.download_details['status'] = _("Downloading")
                 self.currently_downloading = True
-            
+
             self.emit_event("speed_text", value=_("Starting download..."))
 
             def youtubedl_download_start():
@@ -465,10 +471,10 @@ class DownloadThread(threading.Thread):
 
             while self.video_stop_event.is_set() == False and self.cancelled == False:
                 time.sleep(0.5)
-            
+
             self.cancelled = True
             return
-    
+
     def change_download_type_icon(self, type):
         self.emit_event("download_type", value=type)
 
@@ -477,7 +483,7 @@ class DownloadThread(threading.Thread):
         self.download_details['message'] = message
         self.download_message_shown = True
         self.emit_event("message", value=message)
-    
+
     def emit_tooltip(self):
         self.emit_event(
             "tooltip",
@@ -502,14 +508,14 @@ class DownloadThread(threading.Thread):
             if progress > 0.0:
                 speed = self.download.download_speed
                 self.speed = speed
-                
+
                 download_delta = self.download.eta
                 if speed != 0:
                     download_remaining_string = format_eta(download_delta.total_seconds())
-                
+
                 percentage_label_text = format_percentage(progress, _)
                 speed_label_text_speed = format_speed(speed, _)
-                
+
                 if self.download.is_torrent and hasattr(self.download, "files"):
                     for file in self.download.files:
                         if file not in self.download_temp_files:
@@ -564,7 +570,7 @@ class DownloadThread(threading.Thread):
                     if self.video_download_combined == True:
                         if self.video_download_stage == 0:
                             self.video_download_stage = 1
-                        
+
                         else:
                             self.video_status = "finished"
                             self.set_complete()
@@ -580,7 +586,7 @@ class DownloadThread(threading.Thread):
 
             if self.video_stop_event.is_set():
                 raise Exception("Download stopped")
-            
+
             if video_object['status'] == 'downloading':
                 self.video_status = "downloading"
 
@@ -595,10 +601,10 @@ class DownloadThread(threading.Thread):
 
                     if self.speed > 0:
                         download_remaining_string = escape_special_characters(str(video_object['_eta_str']))
-                
+
                 except:
                     pass
-            
+
             temp_file = video_object.get('tmpfilename')
             if temp_file and temp_file not in self.download_temp_files:
                 self.download_temp_files.append(temp_file)
@@ -610,7 +616,7 @@ class DownloadThread(threading.Thread):
                 self.video_download_stage = 1
 
             self.video_download_progress_previous = progress
-            
+
             if self.video_download_is_playlist:
                 percentage_label_text = _("Part {indicator}").replace("{indicator}", f"{str(video_object["info_dict"].get("playlist_index", ""))} / {self.video_download_playlist_length}") + "  ·  " + percentage_label_text
 
@@ -649,10 +655,10 @@ class DownloadThread(threading.Thread):
                 if not called_by_scheduler:
                     self.torrent_instance.unset_flags(lt.torrent_flags.auto_managed)
                 self.torrent_instance.pause()
-            
+
             elif self.mode == "video":
                 self.video_pause_event.clear()
-            
+
             if self.runtime.terminating == False:
                 if called_by_scheduler and self.runtime.scheduler_currently_downloading == False and self.paused == False:
                     self.download_details['status'] = _("Scheduled")
@@ -663,8 +669,7 @@ class DownloadThread(threading.Thread):
                     self.paused = True
 
                 self.currently_downloading = False
-                self.paused_because_exceeds_limit = False
-        
+
         if self.mode == "video":
             self.emit_tooltip()
 
@@ -678,7 +683,7 @@ class DownloadThread(threading.Thread):
 
             if called_by_scheduler and self.runtime.scheduler_currently_downloading and self.paused:
                 self.download_details['status'] = _("Paused")
-            
+
             elif self.runtime.scheduler_currently_downloading == False and self.paused:
                 self.download_details['status'] = _("Scheduled")
                 self.paused = False
@@ -701,7 +706,7 @@ class DownloadThread(threading.Thread):
                 self.download_details['status'] = _("Downloading")
                 self.paused = False
                 change_button = True
-            
+
             if change_button:
                 self.emit_event("pause_button", paused=False)
 
@@ -728,14 +733,14 @@ class DownloadThread(threading.Thread):
 
                     if os.path.exists(os.path.join(self.runtime.appdir, (downloadgid + ".varia"))):
                         os.remove(os.path.join(self.runtime.appdir, (downloadgid + ".varia")))
-                    
+
                     if istorrent == False:
                         if self.downloaddir is not None and os.path.exists(os.path.join(self.downloaddir, downloadname)):
                             try:
                                 os.remove(os.path.join(self.downloaddir, downloadname))
                             except:
                                 pass
-                    
+
                     for file in self.download_temp_files:
                         if os.path.exists(file.path):
                             file_parentdir = file.path.parent.absolute()
@@ -750,7 +755,7 @@ class DownloadThread(threading.Thread):
                                     os.rmdir(file.path)
                                 except:
                                     pass
-                            
+
                             if self.downloaddir is not None and pathlib.Path(file_parentdir).resolve() != pathlib.Path(self.downloaddir).resolve() and os.listdir(file_parentdir) == []:
                                 os.rmdir(file_parentdir)
 
@@ -760,7 +765,7 @@ class DownloadThread(threading.Thread):
                 if self.torrent_instance is not None:
                     self.runtime.ltsession.remove_torrent(self.torrent_instance)
                 self.torrent_instance = None
-            
+
             elif self.mode == "video":
                 self.video_pause_event.clear()
                 self.video_stop_event.set()
@@ -772,7 +777,7 @@ class DownloadThread(threading.Thread):
 
             if os.path.exists(self.state_file):
                 os.remove(self.state_file)
-        
+
         self.download_temp_files.clear()
 
         self.runtime.downloads.remove(self)
@@ -835,7 +840,7 @@ class DownloadThread(threading.Thread):
                 if resume_data == None:
                     print("Timed out waiting for torrent resume data; keeping the previous saved state.")
                     return
-                    
+
                 save_filename = base64.b64encode(self.url.encode('ascii')).decode('ascii').replace("/", "")[-20:]
                 download_file_name = base64.b64encode(resume_data).decode("ascii")
 
@@ -854,7 +859,7 @@ class DownloadThread(threading.Thread):
                 'percentage': math.floor(self.percentage_number),
                 'gid': self.download_gid
             }
-            
+
             if os.path.isfile(os.path.join(self.runtime.appdir, f'{save_filename}.varia')):
                 os.remove(os.path.join(self.runtime.appdir, f'{save_filename}.varia'))
 
@@ -865,9 +870,9 @@ class DownloadThread(threading.Thread):
 
             if self.runtime.terminating == True:
                 self.cancelled = True
-            
+
             self.state_file = os.path.join(self.runtime.appdir, f'{save_filename}.varia')
-    
+
     def extract_archive(self):
         self.emit_event("extraction_started")
         self.download_details["status"] = _("Extracting")
@@ -933,13 +938,13 @@ class DownloadThread(threading.Thread):
         if self.cancel_extraction == False:
             if self.runtime.appconf["extract_archives_delete_archives"] == "1":
                 os.remove(self.filepath)
-            
+
             self.filepath = extract_folder
 
         self.emit_event("extraction_finished")
         self.extract_complete = True
         self.set_complete()
-                
+
     def set_complete(self):
         self.is_complete = True
         self.emit_event("filter_downloads")
@@ -948,7 +953,7 @@ class DownloadThread(threading.Thread):
 
         if self.mode == "video":
             self.video_remove_temp_files()
-        
+
         if self.extract_complete == False and self.runtime.appconf["extract_archives"] == "1":
             file_extension = self.downloadname.split('.')[-1].lower()
 
@@ -968,9 +973,9 @@ class DownloadThread(threading.Thread):
 
             if os.path.exists(self.state_file):
                 os.remove(self.state_file)
-        
+
         self.emit_event("completed")
-    
+
     def set_failed(self, fraction, message=None):
         self.cancelled = True
 
@@ -984,10 +989,10 @@ class DownloadThread(threading.Thread):
 
                 else:
                     self.show_message(_("An error occurred:") + " " + str(self.download.error_code))
-            
+
             elif self.video_download_is_playlist == True:
                 self.mode = "playlist"
-        
+
         self.download_details['status'] = _("Failed")
         self.download_details['remaining'] = ""
         self.download_details['download_speed'] = ""

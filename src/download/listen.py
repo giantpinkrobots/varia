@@ -11,7 +11,6 @@ import random
 import textwrap
 import os
 from stringstorage import gettext as _
-import libtorrent as lt
 
 def listen_to_aria2(self, variaapp):
     if not (self.terminating) and not (self.shutdown_dialog_raised):
@@ -22,7 +21,7 @@ def listen_to_aria2(self, variaapp):
                 if frontend_download_item.download and frontend_download_item.mode == "regular":
                     if (frontend_download_item.is_alive()):
                         currently_downloading = True
-                    
+
                     if frontend_download_item.download.following != None:
                         for download in self.downloads:
                             if download.download == frontend_download_item.download.following:
@@ -37,7 +36,7 @@ def listen_to_aria2(self, variaapp):
                         torrent_instance = torrent_instance_object
                         torrent_instance.url = os.path.join(frontend_download_item.downloaddir, frontend_download_item.downloadname)
                         torrent_instance.name = frontend_download_item.downloadname
-                        
+
                         # Remove the .torrent file download itself:
                         frontend_download_item.cancelled = True
                         frontend_download_item.stop()
@@ -76,7 +75,7 @@ def listen_to_aria2(self, variaapp):
                 if os.uname().sysname != 'Darwin':
                     self.present()
                 print("Video added through browser extension")
-            
+
             else:
                 new_download_files = download_item_to_be_added.files
 
@@ -108,7 +107,7 @@ def listen_to_aria2(self, variaapp):
 def deal_with_simultaneous_download_limit(self):
     while self.terminating == False:
         downloads_to_be_processed = []
-        
+
         for download in self.downloads:
             try:
                 if download and not download.paused:
@@ -127,7 +126,7 @@ def deal_with_simultaneous_download_limit(self):
                 downloads_to_be_processed[i].paused_because_exceeds_limit = True
 
             i += 1
-        
+
         i = 0
         limit = int(self.appconf["download_simultaneous_amount"])
         if limit > len(downloads_to_be_processed):
@@ -139,9 +138,9 @@ def deal_with_simultaneous_download_limit(self):
 
                 downloads_to_be_processed[i].resume()
                 downloads_to_be_processed[i].paused_because_exceeds_limit = False
-            
+
             i += 1
-        
+
         time.sleep(0.5)
 
 def add_download_to_ui(self, download_item_to_be_added, variaapp, mode, notification):
@@ -166,7 +165,7 @@ def raise_shutdown_dialog(variamain, variaapp):
         if (shutdown_id != variamain.shutdown_id):
             variamain.shutdown_id = shutdown_id
             break
-    
+
     if (os.uname().sysname == 'Darwin'):
         show_notification(_("Warning"), _("Varia is about to put your computer to sleep."), variaapp)
 
@@ -177,7 +176,7 @@ def raise_shutdown_dialog(variamain, variaapp):
 
     if (os.uname().sysname == 'Darwin'):
         dialog.set_body(textwrap.fill(_("Varia is about to put your computer to sleep.") + " " + _("Press Cancel to cancel and disable."), 50))
-    
+
     else:
         dialog.set_body(textwrap.fill(_("Varia is about to shut down your computer.") + " " + _("Press Cancel to cancel and disable."), 50))
 
@@ -202,7 +201,7 @@ def initiate_shutdown(variamain, shutdown_id):
     if (variamain.shutdown_dialog_raised == True) and (shutdown_id == variamain.shutdown_id):
         if os.name == 'nt':
             os.system('shutdown -s -t 0')
-        
+
         elif (os.uname().sysname == 'Darwin'):
             os.system('pmset sleepnow')
 
@@ -212,7 +211,7 @@ def initiate_shutdown(variamain, shutdown_id):
                                         'org.freedesktop.login1', '/org/freedesktop/login1',
                                         'org.freedesktop.login1.Manager', None)
             proxy.call_sync('PowerOff', GLib.Variant('(b)', (True,)), Gio.DBusCallFlags.NONE, -1, None)
-            
+
         exit()
 
 def raise_exit_dialog(variamain, variaapp):

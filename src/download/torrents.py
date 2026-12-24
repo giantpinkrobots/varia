@@ -22,8 +22,15 @@ class FileNode(GObject.Object):
         self.children = Gio.ListStore.new(FileNode) if is_dir else None # Only directories will have children
 
 def torrent_select_files_dialog(self, parent):
-    torrent_info = self.torrent_instance.torrent_file()
-    storage = self.torrent_instance.torrent_file().files()
+    if hasattr(self, 'torrent_instance') and self.torrent_instance is not None:
+        torrent_info = self.torrent_instance.torrent_file()
+    else:
+        torrent_info = getattr(self, 'torrent_info', None)
+
+    if torrent_info is None:
+        return
+
+    storage = torrent_info.files()
     root_store = Gio.ListStore.new(FileNode)
 
     tree_model = Gtk.TreeListModel.new(
@@ -70,7 +77,7 @@ def torrent_select_files_dialog(self, parent):
                 current_store = node.children
 
             current_parent = node
-    
+
     def on_checkbox_toggled(button):
         nonlocal updating
 
@@ -89,11 +96,11 @@ def torrent_select_files_dialog(self, parent):
         updating = False
 
         ok_button.set_sensitive(bool(get_selected_files(root_store))) # Disable the OK button if nothing is selected
-    
+
     def update_parent_state(parent):
         if not parent.is_dir:
             return
-        
+
         total = parent.children.get_n_items()
         selected = 0
 
@@ -102,7 +109,7 @@ def torrent_select_files_dialog(self, parent):
 
             if child.props.selected:
                 selected += 1
-        
+
         if selected == total:
             parent.props.selected = True
             parent._checkbox.set_inconsistent(False)
@@ -117,7 +124,7 @@ def torrent_select_files_dialog(self, parent):
 
         if parent.parent:
             update_parent_state(parent.parent)
-    
+
     def set_selected_recursive(node, value):
         node.props.selected = value
 
@@ -125,7 +132,7 @@ def torrent_select_files_dialog(self, parent):
             for i in range(node.children.get_n_items()):
                 child = node.children.get_item(i)
                 set_selected_recursive(child, value)
-            
+
             node._checkbox.set_inconsistent(False)
 
     def setup(factory, list_item):
@@ -223,7 +230,7 @@ def torrent_select_files_dialog(self, parent):
     dialog_box.append(dialog_header)
     dialog_box.append(scrolled_list_view)
     dialog_box.append(button_box)
-    
+
     dialog = Adw.AlertDialog(title=_("Select Files to Download"))
     dialog.set_child(dialog_box)
     dialog.set_can_close(False)
@@ -237,7 +244,8 @@ def torrent_select_files_dialog(self, parent):
 
         try:
             if download_commence == False:
-                self.cancelled = True
+                if not hasattr(self, 'torrent_instance') or self.torrent_instance is None:
+                    self.cancelled = True
                 download_stop()
 
         finally:
@@ -251,7 +259,15 @@ def torrent_select_files_dialog(self, parent):
         selected_files = get_selected_files(root_store)
 
         if selected_files:
-            info = self.torrent_instance.torrent_file()
+            if hasattr(self, 'torrent_instance') and self.torrent_instance is not None:
+                info = self.torrent_instance.torrent_file()
+
+            else:
+                info = getattr(self, 'torrent_info', None)
+
+            if info is None:
+                return
+
             storage = info.files()
 
             priorities = []
@@ -259,11 +275,16 @@ def torrent_select_files_dialog(self, parent):
             for file_index in range(storage.num_files()):
                 if file_index in selected_files:
                     priorities.append(4) # Priority is normal
+
                 else:
                     priorities.append(0) # Exclude
 
-            self.torrent_instance.prioritize_files(priorities)
-            self.torrent_instance.resume()
+            if hasattr(self, 'torrent_instance') and self.torrent_instance is not None:
+                self.torrent_instance.prioritize_files(priorities)
+                self.torrent_instance.resume()
+
+            else:
+                self.selected_priorities = priorities
 
             self.torrent_file_select_completed = True
             download_commence = True
@@ -297,7 +318,7 @@ def torrent_select_files_dialog(self, parent):
         GLib.idle_add(dialog.present, parent)
 
     else:
-        on_dialog_close(None)
+        on_ok_clicked(None)
 
 def show_torrent_not_enabled_error(self):
     dialog = Adw.AlertDialog()
@@ -308,15 +329,16 @@ def show_torrent_not_enabled_error(self):
     dialog.present(self)
 
 def add_torrent_file(self, filepath):
-    if filepath.endswith(".torrent"):
+    if filepath.lower().endswith(".torrent"):
         if self.appconf['torrent_enabled'] == '0':
             show_torrent_not_enabled_error(self)
+            return
 
         else:
             class torrent_instance_object(object):
                 pass
-            
-            torrent_instance = torrent_instance_object
+
+            torrent_instance = torrent_instance_object()
             torrent_instance.url = filepath
             torrent_instance.name = filepath
             add_download_to_ui(self, torrent_instance, self, "torrent", False)

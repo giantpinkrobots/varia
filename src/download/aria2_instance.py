@@ -62,8 +62,6 @@ class Aria2Instance:
         if (self.appconf['remote'] == '0'):
             if (os.name == 'nt'):
                 import win32job
-                import win32process
-                import win32api
 
                 CREATE_NEW_PROCESS_GROUP = 0x00000200
                 self.aria2c_subprocess = subprocess.Popen([self.aria2cexec] + aria2_config, creationflags=CREATE_NEW_PROCESS_GROUP, shell=True)

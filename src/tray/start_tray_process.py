@@ -62,8 +62,6 @@ def start_tray_process(self, variaapp):
 
         if os.name == 'nt': # Windows
             import win32job
-            import win32process
-            import win32api
 
             CREATE_NEW_PROCESS_GROUP = 0x00000200
             self.tray_process = subprocess.Popen(tray_subprocess_input, creationflags=CREATE_NEW_PROCESS_GROUP)
