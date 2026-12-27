@@ -53,7 +53,8 @@ def initiate(self, variaapp, variaVersion, first_run, issnap):
         self.api = aria2p.API(
             aria2p.Client(
                 host="http://localhost",
-                port=6801
+                port=6801,
+                secret=self.aria2_instance.session_secret
             )
         )
 
@@ -66,7 +67,7 @@ def initiate(self, variaapp, variaVersion, first_run, issnap):
 
     self.total_download_speed = ""
     self.terminating = False
-    
+
     Gtk.Settings.get_default().set_property("gtk-icon-theme-name", "Adwaita")
 
     style_manager = Adw.StyleManager.get_default()
@@ -166,9 +167,9 @@ def set_auto_updates(dialog, response_id, self, variaapp, variaVersion):
         self.appconf["check_for_updates_on_startup_enabled"] = "1"
     else:
         self.appconf["check_for_updates_on_startup_enabled"] = "0"
-    
+
     self.save_appconf()
-    
+
     from window.updater import windows_updater
     windows_updater(None, self, variaapp, None, variaVersion, 0)
 

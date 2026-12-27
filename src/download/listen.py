@@ -63,29 +63,15 @@ def listen_to_aria2(self, variaapp):
         downloads_in_frontend_files = set(downloads_in_frontend_files)
 
         for download_item_to_be_added in self.api.get_downloads():
+            new_download_files = download_item_to_be_added.files
 
-            # Handle videos:
-            if download_item_to_be_added.name == "varia-video-download.variavideo":
-                downloadurl = download_item_to_be_added.files[0].uris[0]["uri"]
-                download_header = download_item_to_be_added.options.header
-                download_item_to_be_added.remove(force=True)
-                on_video_clicked(None, self, downloadurl, download_header)
-                self.unminimize()
-                self.set_visible(True)
-                if os.uname().sysname != 'Darwin':
-                    self.present()
-                print("Video added through browser extension")
-
-            else:
-                new_download_files = download_item_to_be_added.files
-
-                if ( (download_item_to_be_added.gid not in downloads_in_frontend_gids) # If the download wasn't already added
-                        and (download_item_to_be_added.is_metadata == False) # If the download isn't just metadata
-                        and (download_item_to_be_added.is_complete == False) # If the download is not complete
-                        and ((any(item in new_download_files for item in downloads_in_frontend_files)) == False) ): # Make sure it's not a duplicate
-                    if not download_item_to_be_added.is_torrent:
-                        print('Download added directly to aria2c, adding it to the UI: ' + download_item_to_be_added.files[0].uris[0]["uri"])
-                    add_download_to_ui(self, download_item_to_be_added, variaapp, "regular", True)
+            if ( (download_item_to_be_added.gid not in downloads_in_frontend_gids)
+                    and (download_item_to_be_added.is_metadata == False)
+                    and (download_item_to_be_added.is_complete == False)
+                    and ((any(item in new_download_files for item in downloads_in_frontend_files)) == False) ):
+                if not download_item_to_be_added.is_torrent:
+                    print('Download added directly to aria2c, adding it to the UI: ' + download_item_to_be_added.files[0].uris[0]["uri"])
+                add_download_to_ui(self, download_item_to_be_added, variaapp, "regular", True)
 
         if currently_downloading == True:
             self.shutdown_action.set_enabled(True)
@@ -155,7 +141,7 @@ def add_download_to_ui(self, download_item_to_be_added, variaapp, mode, notifica
     actionrow = create_actionrow(self, download_item_url)
     start_download_thread(
         self, actionrow, download_item_url, download_item_url,
-        download_item_to_be_added, mode, None, False, None, 0, None
+        download_item_to_be_added, mode, None, False, None, 0, None, None
     )
     actionrow.pause_button.set_visible(True)
 

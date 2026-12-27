@@ -49,9 +49,14 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and (ExpandConstant('{param:DisableUpdater}') <> '') then
+  if (CurStep = ssPostInstall) then
   begin
-    DisableUpdaterFunction();
+    if (ExpandConstant('{param:DisableUpdater}') <> '') then
+    begin
+      DisableUpdaterFunction();
+    end;
+  end;
+end;
   end;
 end;
 
@@ -71,6 +76,10 @@ Type: filesandordirs; Name: "{%USERPROFILE}\.varia"
 Root: HKCR; Subkey: "magnet"; ValueType: string; ValueData: "URL:Magnet Protocol"; Flags: uninsdeletekey
 Root: HKCR; Subkey: "magnet"; ValueName: "URL Protocol"; ValueType: string; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCR; Subkey: "magnet\shell\open\command"; ValueType: string; ValueData: """{app}\variamain.exe"" ""%1"""; Flags: uninsdeletevalue
+
+Root: HKCR; Subkey: "varia"; ValueType: string; ValueData: "URL:Varia Protocol"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "varia"; ValueName: "URL Protocol"; ValueType: string; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCR; Subkey: "varia\shell\open\command"; ValueType: string; ValueData: """{app}\variamain.exe"" ""%1"""; Flags: uninsdeletevalue
 
 Root: HKCR; Subkey: ".torrent"; ValueType: string; ValueData: "Varia.Torrent"; Flags: uninsdeletevalue
 Root: HKCR; Subkey: "Varia.Torrent\DefaultIcon"; ValueType: string; ValueData: "{app}\variamain.exe,0"; Flags: uninsdeletevalue

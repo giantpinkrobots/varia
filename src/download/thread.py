@@ -32,6 +32,7 @@ class DownloadThread(threading.Thread):
         dir,
         percentage,
         gid,
+        cookies=None,
         on_event: Callable[[DownloadThread, str, dict[str, Any]], None] | None = None,
         request_directory: Callable[[DownloadThread], None] | None = None,
         request_torrent_selection: Callable[[DownloadThread], None] | None = None,
@@ -106,6 +107,7 @@ class DownloadThread(threading.Thread):
 
         self.retry = False
         self._save_timer = None
+        self.cookies = cookies
 
     def emit_event(self, event, **payload):
         if self.on_event is not None:
@@ -209,6 +211,52 @@ class DownloadThread(threading.Thread):
 
             if self.download_gid != None:
                 download_options["gid"] = self.download_gid
+
+            # Handle cookies if provided
+            if self.cookies:
+                try:
+                    import base64
+
+                    cookies_data = json.loads(base64.b64decode(self.cookies).decode("utf-8"))
+
+                    lines = ["# Netscape HTTP Cookie File"]
+                    for cookie in cookies_data:
+                        domain = cookie["domain"]
+                        include_subdomains = "TRUE" if domain.startswith(".") else "FALSE"
+                        path = cookie.get("path", "/")
+                        secure = "TRUE" if cookie.get("secure") else "FALSE"
+                        expiry = int(cookie.get("expirationDate", 0))
+
+                        lines.append("\t".join([
+                            domain,
+                            include_subdomains,
+                            path,
+                            secure,
+                            str(expiry),
+                            cookie["name"],
+                            cookie["value"]
+                        ]))
+
+                    cookie_file_path = os.path.join(self.runtime.appdir, "cookies_for_ytdlp.txt")
+                    with open(cookie_file_path, "w") as f:
+                        f.write("\n".join(lines))
+
+                    # For aria2, set cookies as a header
+                    token = "token:" + self.runtime.appconf['remote_secret']
+                    header_string = "Cookie: " + "; ".join([f"{c['name']}={c['value']}" for c in cookies_data])
+
+                    json_request = {
+                        "jsonrpc": "2.0",
+                        "id": "1",
+                        "method": "aria2.changeGlobalOption",
+                        "params": [
+                            token,
+                            {"header": header_string}
+                        ]
+                    }
+                    req.post(self.runtime.aria2cLocation + '/jsonrpc', headers={'Content-Type': 'application/json'}, data=json.dumps(json_request))
+                except Exception as e:
+                    print(f"Error processing cookies: {e}")
 
             if self.download == None:
                 self.download = self.api.add_uris([self.url], options=download_options)
@@ -318,38 +366,26 @@ class DownloadThread(threading.Thread):
                     self.torrent_instance.pause()
 
             else:
+                torrent_params = lt.add_torrent_params()
+                torrent_params.save_path = self.downloaddir
+                torrent_params.flags |= lt.torrent_flags.paused
+
                 if self.url.lower().startswith("magnet:"):
-                    torrent_params = lt.parse_magnet_uri(self.url)
-                    torrent_params.save_path = self.downloaddir
-                    torrent_params.flags |= lt.torrent_flags.paused # Always start paused
-                    self.torrent_instance = self.runtime.ltsession.add_torrent(torrent_params)
+                    torrent_params.url = self.url
 
                 else:
-                    try:
-                        self.torrent_info = lt.torrent_info(self.url)
-                    except Exception as e:
-                        print(f"Error loading torrent file: {e}")
-                        self.set_failed(None, f"Failed to load torrent file: {e}")
-                        return
+                    torrent_params.ti = lt.torrent_info(self.url)
 
-                    self.select_torrent_files()
+                self.torrent_instance = self.runtime.ltsession.add_torrent(torrent_params)
 
-                    if self.cancelled:
-                        return
+                while(self.torrent_instance.status().has_metadata == False):
+                    continue
 
-                    params = lt.add_torrent_params()
-                    params.torrent_info = self.torrent_info
-                    params.save_path = self.downloaddir
-                    params.info_hash = self.torrent_info.info_hash()
-                    params.flags |= lt.torrent_flags.paused # Always start paused
+                if self.torrent_instance.torrent_file():
+                    self.url = lt.make_magnet_uri(self.torrent_instance.torrent_file())
 
-                    if hasattr(self, 'selected_priorities'):
-                        params.priorities = self.selected_priorities
-
-                    self.torrent_instance = self.runtime.ltsession.add_torrent(params)
-
-                    if self.torrent_instance.torrent_file():
-                        self.url = lt.make_magnet_uri(self.torrent_instance.torrent_file())
+                self.torrent_instance.pause()
+                self.select_torrent_files()
 
             if self.paused == False and self.runtime.scheduler_currently_downloading == False:
                 self.pause(True)

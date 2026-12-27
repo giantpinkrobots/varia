@@ -8,11 +8,13 @@ import json
 import os
 import threading
 import subprocess
+from urllib.parse import urlparse, parse_qs
 from operator import itemgetter
 import stringstorage
 import atexit
 import signal
 import traceback
+import struct
 import libtorrent as lt
 
 from download.actionrow import on_download_clicked
@@ -243,7 +245,7 @@ class MainWindowBase:
         download_dicts = sorted(download_dicts, key=itemgetter("index"))
 
         for download in download_dicts:
-            on_download_clicked(None, self, download["url"], download["filename"], None, download["type"], download["video_options"], download["paused"], download["dir"], download["percentage"], download["gid"])
+            on_download_clicked(None, self, download["url"], download["filename"], None, download["type"], download["video_options"], download["paused"], download["dir"], download["percentage"], download["gid"], None)
 
         self.check_all_status() # Set Pause All / Resume All button
 
@@ -687,20 +689,46 @@ class MyApp(Adw.Application):
     def add_downloads(self, arguments):
         torrent_not_enabled_error_shown = False
 
+        if isinstance(arguments, list) and len(arguments) > 0:
+            first_item = arguments[0]
+
+            # Handle custom varia:// protocol
+            if isinstance(first_item, str) and first_item.startswith("varia://"):
+                parsed = urlparse(first_item)
+                params = parse_qs(parsed.query)
+
+                url = params.get("url", [None])[0]
+                filename = params.get("filename", [None])[0]
+                cookies = params.get("cookies", [None])[0]
+                download_type = params.get("type", ["regular"])[0]
+
+                if url:
+                    actual_download_type = download_type
+                    if url.startswith("magnet:"):
+                        actual_download_type = "torrent"
+
+                    if actual_download_type == "video" or actual_download_type == "playlist":
+                        from download.videos import on_video_clicked
+                        on_video_clicked(None, self.win, url, cookies)
+                    elif actual_download_type == "torrent":
+                        add_torrent_file(self.win, url)
+                    else:
+                        on_download_clicked(
+                            None, self.win, url, filename, None, actual_download_type, None, False,
+                            None, 0, None, cookies
+                        )
+
         for item in arguments:
-            if item.startswith("magnet:"):
+            if isinstance(item, str) and item.startswith("magnet:"):
                 if self.win.appconf['torrent_enabled'] == '0':
                     if torrent_not_enabled_error_shown == False:
                         show_torrent_not_enabled_error(self.win)
                         torrent_not_enabled_error_shown = True
 
                 else:
-                    on_download_clicked(
-                        None, self.win, item, item, None, "regular", None, False,
-                        self.win.appconf["download_directory"], 0, None
-                    )
+                    add_torrent_file(self.win, item)
 
-            elif item.lower().endswith(".torrent"):
+            elif isinstance(item, str) and item.lower().endswith(".torrent"):
                 add_torrent_file(self.win, item)
 
         self.win.present()
@@ -712,7 +740,6 @@ def main(version, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, issnap, pkg
     if not start_varia_server():
         send_to_varia_instance(arguments)
         return
-        sys.exit()
 
     if "FLATPAK_ID" in os.environ:
         appdir = os.path.join('/var', 'data')
@@ -899,8 +926,8 @@ if (__name__ == '__main__'):
         from stringstorage import gettext as _
 
         jsruntimeexec = {
-            'name': 'deno',
-            'exec': os.path.join(work_dir, "deno.exe")
+            'name': 'quickjs',
+            'exec': os.path.join(work_dir, "qjs.exe")
         }
 
         sys.exit(main(variaVersion, os.path.join(work_dir, "aria2c.exe"), os.path.join(work_dir, "ffmpeg.exe"), os.path.join(work_dir, "7zz.exe"), jsruntimeexec, False, None, json.dumps(sys.argv)))
@@ -925,8 +952,8 @@ if (__name__ == '__main__'):
 
         else:
             jsruntimeexec = {
-                'name': 'deno',
-                'exec': os.path.join(work_dir, "deno")
+                'name': 'quickjs',
+                'exec': os.path.join(work_dir, "qjs")
             }
             aria2cexec = os.path.join(work_dir, "aria2c")
             ffmpegexec = os.path.join(work_dir, "ffmpeg")

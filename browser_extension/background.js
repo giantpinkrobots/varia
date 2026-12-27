@@ -34,11 +34,6 @@ chrome.runtime.onInstalled.addListener(function (details) {
   }
 });
 
-const aria2cAddresses = [ // Adding both 127.0.0.1 and localhost to be super extra sure
-  "http://127.0.0.1:6801/jsonrpc",
-  "http://localhost:6801/jsonrpc"
-];
-
 const aria2ProtocolAllowlist = new RegExp(/^(http|https|ftp|sftp):\/\//, 'i');
 const downloadProcessing = new Set();
 
@@ -61,13 +56,6 @@ function getStorage(keys) {
 }
 
 async function processDownloadById(id, initialItem = null) {
-  // To prevent the sometimes duplication of downloads
-  const forwardedKey = `forwarded:${id}`;
-  const alreadyForwarded = await new Promise((resolve) => {
-    chrome.storage.local.get(forwardedKey, (res) => resolve(Boolean(res && res[forwardedKey])));
-  });
-  if (alreadyForwarded) return;
-
   if (downloadProcessing.has(id)) {
     return;
   }
@@ -75,57 +63,44 @@ async function processDownloadById(id, initialItem = null) {
   downloadProcessing.add(id);
   try {
     let item = initialItem;
-    const maxRetries = 8; // Have some wiggle room for retries
-    const retryDelay = 250;
-    let retries = 0;
 
-    while (retries <= maxRetries) {
-      if (!item) {
-        item = await getDownloadItemById(id);
-      }
-
-      if (!item) {
-        retries++;
-        await makeDelay(retryDelay);
-        continue;
-      }
-
-      const downloadTime = item.startTime ? new Date(item.startTime).getTime() : 0;
-      if (downloadTime < startTime) {
-        return;
-      }
-
-      const isTorrentFile = item.filename && item.filename.toLowerCase().endsWith(".torrent");
-      if (item.totalBytes !== -1 || retries >= maxRetries || isTorrentFile) {
-        break;
-      }
-
-      retries++;
-      item = null;
-      await makeDelay(retryDelay);
+    if (!item) {
+      item = await getDownloadItemById(id);
     }
 
     if (!item) {
-      console.warn("Download item is not available to process: ", id);
+      downloadProcessing.delete(id);
       return;
+    }
+
+    // Wait for totalBytes to be available to ensure we have full item details
+    let retries = 0;
+    const maxRetries = 5;
+    while (item.totalBytes === -1 && retries < maxRetries) {
+      const isTorrentFile = item.filename && item.filename.toLowerCase().endsWith(".torrent");
+      if (isTorrentFile) break;
+
+      await makeDelay(200);
+      item = await getDownloadItemById(id);
+      if (!item) break;
+      retries++;
     }
 
     const data = await getStorage(["enabled", "downloadSize"]);
     const minSize = (data.downloadSize || 0) * 1048576;
-    console.log("Min Download Size: ", minSize);
-    console.log("Download Size: ", item.totalBytes);
 
     const isTorrentFile = item.filename && item.filename.toLowerCase().endsWith(".torrent");
     if (
       data.enabled && (
-        item.totalBytes >= minSize ||
-        item.totalBytes === -1 ||
-        isTorrentFile // .torrent files need to be exempt from the set minimum download size
+        (item.totalBytes !== -1 && item.totalBytes >= minSize) ||
+        (item.totalBytes === -1) ||
+        isTorrentFile
       )
     ) {
-      await sendToAria2(item, "file");
+      await sendToVaria(item, "regular");
     }
-  } finally {
+  } catch (e) {
+    console.error("Error processing download: ", e);
     downloadProcessing.delete(id);
   }
 }
@@ -145,7 +120,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     console.log('Video button clicked');
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const currentTab = tabs[0];
-      sendToAria2(currentTab.url, "video");
+      sendToVaria(currentTab.url, "video");
       console.log('Video sent: ' + currentTab.url);
     });
   }
@@ -184,97 +159,98 @@ async function sendJsonRpcRequest(body) {
   throw errorMessage || new Error("aria2c RPC request failed for all.");
 }
 
-async function sendToAria2(downloadItem, downloadType) {
-  let jsonParams, downloadUrl;
+async function sendToVaria(downloadItem, downloadType) {
+  let downloadUrl;
 
-  const cookieHeader = await setCookiesString(downloadItem, downloadType);
-  const headers = cookieHeader ? [cookieHeader] : [];
-
-  if (downloadType === "file") {
+  if (downloadType === "regular") {
     downloadUrl = downloadItem.url;
-
-    jsonParams = [[downloadUrl], {
-      pause: "true",
-      header: headers
-    }];
-
+    chrome.downloads.cancel(downloadItem.id);
   } else if (downloadType === "video") {
-
-    jsonParams = [[downloadItem], {
-      pause: "true",
-      out: "varia-video-download.variavideo",
-      header: headers
-    }];
+    downloadUrl = downloadItem;
   }
 
-  // If downloadUrl is set and fails the filter
+  const cookies = await setCookiesString(downloadUrl, downloadType);
+
   if (downloadUrl && !filterUrl(downloadUrl)) {
     return;
   }
 
-  try {
-    const data = await sendJsonRpcRequest({
-      jsonrpc: "2.0",
-      id: "1",
-      method: "aria2.addUri",
-      params: jsonParams
-    });
+  const protocolUrl = "varia://download?" +
+                      "url=" + encodeURIComponent(downloadUrl) +
+                      "&type=" + downloadType +
+                      "&cookies=" + encodeURIComponent(cookies);
 
-    console.log("aria2c response: ", data);
+  const tab = await chrome.tabs.create({ url: protocolUrl, active: false });
 
-    if (downloadType === "file") {
-      if (data && data.result) {
-        chrome.downloads.cancel(downloadItem.id);
-        try {
-          // Mark this download as forwarded to avoid duplicates
-          chrome.storage.local.set({ [`forwarded:${downloadItem.id}`]: { url: downloadItem.url, gid: data.result } });
-        } catch (e) {
-          // Ignore the storage errors here
-        }
-      } else {
-        console.warn("aria2c did not return a result for this download: ", downloadItem.id, data);
-      }
-    }
-  } catch (e) {
-    console.error("Failed to send to aria2c: ", e);
-  }
+  // Give the browser a moment before closing the tab
+  await new Promise(resolve => setTimeout(resolve, 500));
+  await chrome.tabs.remove(tab.id);
+  console.log("Triggered Varia via Custom Protocol: ", protocolUrl);
 }
 
-async function setCookiesString(downloadItem, downloadType) {
+async function setCookiesString(downloadUrl, downloadType) {
   const data = await chrome.storage.sync.get(['cookieTransferFile', 'cookieTransferVideo']);
 
-  if (downloadType === "file") {
-    if (!data.cookieTransferFile) {
-      return null;
-    } else {
-      return await getCookies(downloadItem.url, downloadType);
+  if (downloadType === "regular") {
+    if (!!data.cookieTransferFile) {
+      return await getCookies(downloadUrl);
     }
   } else if (downloadType === "video") {
-    if (!data.cookieTransferVideo) {
-      return null;
-    } else {
-      return await getCookies(downloadItem, downloadType);
+    if (!!data.cookieTransferVideo) {
+      return await getCookies("");
     }
   }
+  return "";
 }
 
-async function getCookies(downloadUrl, downloadType) {
-  const url = new URL(downloadUrl);
-  const cookies = await chrome.cookies.getAll({
-    url: url.toString()
-  });
+async function getCookies(downloadUrl) {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
-  if (!cookies.length) return null;
-
-  if (downloadType === "file") {
-    const cookieString = cookies
-      .map(c => `${c.name}=${c.value}`)
-      .join("; ");
-
-    return `Cookie: ${cookieString}`;
-  } else if (downloadType === "video") {
-    const json = JSON.stringify(cookies);
-
-    return btoa(json);
+  if (!tab || !tab.url) {
+    return "";
   }
+
+  let urlObj;
+  try {
+    urlObj = (downloadUrl == "" || typeof downloadUrl === 'string')
+      ? new URL(downloadUrl || tab.url)
+      : downloadUrl;
+  } catch (e) {
+    return "";
+  }
+
+  const hostname = urlObj.hostname;
+
+  // Get cookies for the exact hostname
+  const specificCookies = await chrome.cookies.getAll({ domain: hostname });
+
+  // Get cookies for the base domain (for example .youtube.com from www.youtube.com)
+  const domainParts = hostname.split('.');
+  let baseDomain = "";
+  if (domainParts.length >= 2) {
+    baseDomain = "." + domainParts.slice(-2).join('.');
+  }
+
+  let allCookies = [...specificCookies];
+  if (baseDomain) {
+    const baseCookies = await chrome.cookies.getAll({ domain: baseDomain });
+    allCookies = allCookies.concat(baseCookies);
+  }
+
+  // Special case for YouTube: also grab from youtu.be
+  if (hostname.includes("youtube.com") || hostname === "youtu.be") {
+    const ytBeCookies = await chrome.cookies.getAll({ domain: "youtu.be" });
+    const ytComCookies = await chrome.cookies.getAll({ domain: ".youtube.com" });
+    allCookies = allCookies.concat(ytBeCookies, ytComCookies);
+  }
+
+  if (allCookies.length === 0) {
+    return "";
+  }
+
+  // Remove duplicates
+  const uniqueCookies = Array.from(new Map(allCookies.map(c => [`${c.name}|${c.domain}`, c])).values());
+
+  const json = JSON.stringify(uniqueCookies);
+  return btoa(json);
 }

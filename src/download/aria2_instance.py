@@ -12,18 +12,25 @@ from gi.repository import GLib
 
 class Aria2Instance:
     def __init__(self, appconf, aria2cexec, appdir):
-        
+
         self.address = "http://localhost"
         self.port = "6801"
         self.appconf = appconf
         self.aria2cexec = aria2cexec
         self.appdir = appdir
-    
+
     def start_subprocess(self):
+        import secrets
+        import string
+
+        # Generate a random 32-character secret for this session:
+        self.session_secret = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
+
         aria2_config = [
             "--enable-rpc",
             "--rpc-listen-port=" + self.port,
-            "--rpc-allow-origin-all",
+            "--rpc-listen-all=false",
+            "--rpc-secret=" + self.session_secret,
             "--allow-overwrite=false",
             "--min-split-size=1M",
             "--http-accept-gzip=true",
@@ -42,7 +49,7 @@ class Aria2Instance:
             "--follow-torrent=false",
             "--check-integrity=false",
             "--bt-max-peers=0"]
-    
+
         if os.name != 'nt' and os.uname().sysname != 'Darwin': # Running Linux
             libc = ctypes.CDLL("libc.so.6", use_errno=True)
 
@@ -54,7 +61,7 @@ class Aria2Instance:
                 if res != 0:
                     err = ctypes.get_errno()
                     raise OSError(err, "prctl(PR_SET_PDEATHSIG) failed")
-        
+
         else:
             def setup(): # On other operating systems
                 pass
@@ -81,24 +88,29 @@ class Aria2Instance:
 
                 else:
                     self.aria2c_subprocess = subprocess.Popen([self.aria2cexec] + aria2_config, preexec_fn=setup, start_new_session=True)
-    
+
     def send_rpc_request(self, method):
         try:
-            token = "token:" + self.appconf['remote_secret']
+            if self.appconf['remote'] == '0':
+                secret = self.session_secret
+            else:
+                secret = self.appconf['remote_secret']
+
+            token = "token:" + secret
             json_request = {
                 "jsonrpc": "2.0",
                 "id": "1",
                 "method": method,
                 "params":[token]
             }
-            
+
             request = requests.post(f"{self.address}:{self.port}/jsonrpc", headers={'Content-Type': 'application/json'}, data=json.dumps(json_request))
             request.raise_for_status()
             return "result" in request.json()
-        
+
         except:
             return -1
-        
+
     def check_port_is_taken(self):
         connection = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
@@ -111,7 +123,7 @@ class Aria2Instance:
             connection.close()
 
         return in_use
-    
+
     def set_address_and_port(self, address, port):
         self.address = address
         self.port = port

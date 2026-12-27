@@ -9,7 +9,7 @@ import json
 import os
 import subprocess
 
-def on_download_clicked(button, self, entry, downloadname, download, mode, video_options, paused, dir, percentage, gid):
+def on_download_clicked(button, self, entry, downloadname, download, mode, video_options, paused, dir, percentage, gid, cookies):
     if isinstance(entry, str):
         url = entry
     else:
@@ -28,7 +28,7 @@ def on_download_clicked(button, self, entry, downloadname, download, mode, video
 
         download_thread = start_download_thread(
             self, download_item, url, downloadname, download, mode,
-            video_options, paused, dir, percentage, gid
+            video_options, paused, dir, percentage, gid, cookies
         )
 
         if paused == False:
@@ -36,7 +36,7 @@ def on_download_clicked(button, self, entry, downloadname, download, mode, video
 
     return download_thread
 
-def start_download_thread(app, download_item, url, downloadname, download, mode, video_options, paused, dir, percentage, gid):
+def start_download_thread(app, download_item, url, downloadname, download, mode, video_options, paused, dir, percentage, gid, cookies):
     download_thread = DownloadThread(
         app,
         url,
@@ -48,6 +48,7 @@ def start_download_thread(app, download_item, url, downloadname, download, mode,
         dir,
         percentage,
         gid,
+        cookies,
         on_event=lambda worker, event, payload: dispatch_download_event(app, download_item, worker, event, payload),
         request_directory=lambda worker: request_download_directory(app, worker),
         request_torrent_selection=lambda worker: request_torrent_file_selection(app, worker),
@@ -313,7 +314,7 @@ def pause_button_on_retry_clicked(button, self, download_item):
     new_download_gid = getattr(download_item.download_thread, 'gid', None)
 
     new_download_item = on_download_clicked(None, self, download_item.download_thread.url, download_item.download_thread.downloadname,
-        None, download_item.download_thread.mode, download_item.download_thread.video_options, False, downloaddir, 0, new_download_gid)
+        None, download_item.download_thread.mode, download_item.download_thread.video_options, False, downloaddir, 0, new_download_gid, cookies=download_item.download_thread.cookies)
 
     new_row = self.download_rows[new_download_item]
     current_row = self.download_rows[download_item.download_thread]

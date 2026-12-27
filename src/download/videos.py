@@ -86,7 +86,7 @@ def cookies_to_netscape(cookies, app):
                 cookie["name"],
                 cookie["value"]
             ]))
-        
+
         cookies_included = True
     except:
         pass
@@ -96,7 +96,7 @@ def cookies_to_netscape(cookies, app):
 
         with open(os.path.join(app.appdir, "cookies_for_ytdlp.txt"), "w") as text_file:
             text_file.write(final_file_contents)
-    
+
     return cookies_included
 
 def on_video_clicked(button, self, entry, header):
@@ -104,13 +104,13 @@ def on_video_clicked(button, self, entry, header):
 
     if isinstance(entry, str):
         url = entry
-    
+
     else:
         url = entry.get_text()
         entry.set_text("")
-    
+
     cookies_included = cookies_to_netscape(header, self) # Generate final cookies file
-    
+
     def loading_dialog_cancel_pressed(dialog, response_id, self):
         self.video_loading_cancelled = True
         GLib.idle_add(dialog.set_can_close, True)
@@ -247,7 +247,7 @@ def on_video_clicked(button, self, entry, header):
                     # Throw out unnecessary formats
                     if fmt.get("ext") == "mhtml":
                         continue
-                    
+
                     # Video only
                     elif fmt["audio_ext"] == "none" and fmt["resolution"]:
                         bitrate = fmt.get("vbr", 0)
@@ -323,14 +323,14 @@ def on_video_clicked(button, self, entry, header):
                 def remove_duplicates_from_lists(list, mode):
                     seen = set()
                     deduplicated_list = []
-                    
+
                     for item in list:
                         if mode == 0:
                             identifier = (item["resolution"], item["bitrate"], item["filesize"])
                             if identifier not in seen:
                                 seen.add(identifier)
                                 deduplicated_list.append(item)
-                        
+
                         elif mode == 1:
                             identifier = (
                                 item["bitrate"],
@@ -341,7 +341,7 @@ def on_video_clicked(button, self, entry, header):
                             if identifier not in seen:
                                 seen.add(identifier)
                                 deduplicated_list.append(item)
-                        
+
                         else:
                             audio = item[1]
                             audio_format = audio if audio else item[0]
@@ -354,7 +354,7 @@ def on_video_clicked(button, self, entry, header):
                             if identifier not in seen:
                                 seen.add(identifier)
                                 deduplicated_list.append(item)
-                    
+
                     return deduplicated_list
 
                 # Remove unnecessary duplicates
@@ -451,7 +451,7 @@ def on_video_clicked(button, self, entry, header):
 
                     if bitrate_video and bitrate_audio:
                         parts.append(_("Bitrate:") + "  ▶ " + bitrate_video + "  /  ♫ " + bitrate_audio)
-                    
+
                     elif bitrate_video:
                         parts.append(_("Bitrate:") + "  ▶ " + bitrate_video)
 
@@ -499,7 +499,7 @@ def on_video_clicked(button, self, entry, header):
                         video_title,
                         video_download_options_preferences_dialog, url, DownloadThread
                     )
-                
+
                 # For audio only formats
                 for audio_only_format in audio_formats:
                     actionrow_title = build_actionrow_title(_("Audio only"))
@@ -520,7 +520,7 @@ def on_video_clicked(button, self, entry, header):
                         video_download_options_preferences_dialog, url, DownloadThread,
                         is_non_original_audio=is_youtube and not audio_only_format.get("is_original_audio", True)
                     )
-                
+
                 # For complete (matched) formats
                 for complete_format in matched_formats:
                     vid = complete_format[0]
@@ -580,7 +580,7 @@ def on_video_clicked(button, self, entry, header):
 
                 for checkbutton in only_original_audio_track_checkbuttons:
                     checkbutton.connect("toggled", on_original_audio_track_toggled)
-            
+
             elif data.get("_type") == "playlist":
                 if data["entries"] and len(data["entries"]) > 0:
                     options_available = True
@@ -613,14 +613,14 @@ def on_video_clicked(button, self, entry, header):
                     playlist_download_button.add_css_class("suggested-action")
                     playlist_download_button.add_css_class("pill")
                     playlist_download_button.connect("clicked", lambda clicked: on_playlist_download_clicked(self, video_download_options_preferences_dialog, mode_toggle_group.get_active(), len(data["entries"]), all_height_qualities, all_height_qualities_dropdown.get_selected(), video_title, url))
-                    
+
                     playlist_page = Adw.PreferencesPage()
                     playlist_page_group_1 = Adw.PreferencesGroup()
                     playlist_page_group_2 = Adw.PreferencesGroup()
                     playlist_page_group_3 = Adw.PreferencesGroup()
 
                     playlist_page_group_1.set_title(video_title)
-                    
+
                     playlist_page_group_1.add(mode_toggle_group)
                     playlist_page_group_2.add(max_quality_actionrow)
                     playlist_page_group_3.add(playlist_download_button)
@@ -631,7 +631,7 @@ def on_video_clicked(button, self, entry, header):
 
                     video_download_options_preferences_dialog.set_title(_("Playlist Download"))
                     video_download_options_preferences_dialog.add(playlist_page)
-                
+
                 else:
                     options_available = False
 
@@ -648,7 +648,7 @@ def on_video_clicked(button, self, entry, header):
                 error_status_page.set_vexpand(True)
 
                 group_error.add(error_status_page)
-            
+
             GLib.idle_add(loading_dialog.set_can_close, True)
             GLib.idle_add(loading_dialog.close)
 
@@ -681,7 +681,7 @@ def on_video_clicked(button, self, entry, header):
     thread = threading.Thread(target=ytdlp_startsubprocess, daemon=True)
     thread.start()
 
-def on_video_option_download_clicked(self, prefswindow, type, download_object, download_name, url):
+def on_video_option_download_clicked(self, prefswindow, type, download_object, download_name, url, cookies):
     # Start downloading once the user clicks download on an option
 
     prefswindow.close()
@@ -701,7 +701,7 @@ def on_video_option_download_clicked(self, prefswindow, type, download_object, d
                 'format': download_object[0]["id"] + "+" + download_object[1]["id"],
                 'filesize_to_show': str(format_filesize(download_object[0].get("filesize", 0) + download_object[1].get("filesize", 0)))
             }
-        
+
         file_ext = download_object[0]["ext"]
 
     else:
@@ -711,7 +711,7 @@ def on_video_option_download_clicked(self, prefswindow, type, download_object, d
         }
 
         file_ext = download_object["ext"]
-    
+
     filename = download_name + "." + file_ext
 
     def unique_filename(directory, base_name, ext):
@@ -726,17 +726,17 @@ def on_video_option_download_clicked(self, prefswindow, type, download_object, d
 
     filename = unique_filename(self.appconf["download_directory"], download_name, file_ext)
 
-    on_download_clicked(None, self, url, filename, None, "video", video_options, False, self.appconf["download_directory"], 0, None)
+    on_download_clicked(None, self, url, filename, None, "video", video_options, False, self.appconf["download_directory"], 0, None, cookies)
 
-def on_playlist_download_clicked(self, prefswindow, type, length, qualities, selected_quality_index, download_name, url):
+def on_playlist_download_clicked(self, prefswindow, type, length, qualities, selected_quality_index, download_name, url, cookies):
     prefswindow.close()
-    
+
     if selected_quality_index == 0:
         format_quality_text = ""
     else:
         quality_resolution = qualities[selected_quality_index].replace("p", "")
         format_quality_text = f"[height<={quality_resolution}]"
-    
+
     if type == 0:
         format_text = f"bestvideo{format_quality_text}+bestaudio/best{format_quality_text}"
     elif type == 1:
@@ -751,4 +751,4 @@ def on_playlist_download_clicked(self, prefswindow, type, length, qualities, sel
         'type': type
     }
 
-    on_download_clicked(None, self, url, download_name, None, "playlist", video_options, False, self.appconf["download_directory"], 0, None)
+    on_download_clicked(None, self, url, download_name, None, "playlist", video_options, False, self.appconf["download_directory"], 0, None, cookies)

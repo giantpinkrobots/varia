@@ -329,17 +329,18 @@ def show_torrent_not_enabled_error(self):
     dialog.present(self)
 
 def add_torrent_file(self, filepath):
-    if filepath.lower().endswith(".torrent"):
+    if filepath.lower().endswith(".torrent") or filepath.startswith("magnet:"):
         if self.appconf['torrent_enabled'] == '0':
             show_torrent_not_enabled_error(self)
             return
 
         else:
+            from download.actionrow import start_download_thread
             class torrent_instance_object(object):
-                pass
+                def __init__(self, url):
+                    self.url = url
+                    self.name = url
 
-            torrent_instance = torrent_instance_object()
-            torrent_instance.url = filepath
-            torrent_instance.name = filepath
+            torrent_instance = torrent_instance_object(filepath)
             add_download_to_ui(self, torrent_instance, self, "torrent", False)
             self.check_all_status()
