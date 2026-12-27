@@ -17,10 +17,10 @@
         "--talk-name=org.kde.StatusNotifierWatcher"
     ],
     "sdk-extensions": [
-        "org.freedesktop.Sdk.Extension.llvm22"
+        "org.freedesktop.Sdk.Extension.llvm23"
     ],
     "build-options": {
-        "append-path": "/usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin"
+        "append-path": "/usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm23/bin"
     },
     "cleanup": [
         "/include",
@@ -54,8 +54,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.0.tar.gz",
-                    "sha256": "d97647ace36a307f17ba2bca052d68937487bed8682e1eb9b6737076a9c442b7"
+                    "url": "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.1.tar.gz",
+                    "sha256": "0ac7c9b9806b58eda00a528dcba316a2f33d291d949438900efa811d04b051bd"
                 }
             ]
         },
@@ -72,16 +72,16 @@
                     "only-arches": [
                         "x86_64"
                     ],
-                    "url": "https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-x64.tar.xz",
-                    "sha256": "fc0327ba27e89bd086cf426dff17d77de582953cdbbc10a6576540a06853ffcd"
+                    "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz",
+                    "sha256": "2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e"
                 },
                 {
                     "type": "file",
                     "only-arches": [
                         "aarch64"
                     ],
-                    "url": "https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-arm64.tar.xz",
-                    "sha256": "5b0ac3aa91c1e3499f011d6af69d7f6b4de3ef2f011d9e2ff44c58ebd04aa388"
+                    "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-arm64.tar.xz",
+                    "sha256": "edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627"
                 }
             ]
         },
@@ -97,7 +97,7 @@
                 {
                     "type": "git",
                     "url": "https://github.com/bellard/quickjs",
-                    "commit": "84e723f1ace5e3823cef8149dd0f890fe74b77ce"
+                    "commit": "a62efe500e6c9c59db8448b1c2976c25c8c95316"
                 }
             ]
         },
@@ -116,8 +116,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-b2-nodocs.tar.xz",
-                    "sha256": "ea7b982002cc9dfbe59b0b217b206f470dc75f3de0bb2973d844118934d82411"
+                    "url": "https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-b2-nodocs.tar.xz",
+                    "sha256": "1baff5ff15cf3a36b09711761b2487bab4ad8a32b752419e60ea0c99ee04320f"
                 }
             ]
         },
@@ -138,7 +138,7 @@
                 {
                     "type": "git",
                     "url": "https://github.com/arvidn/libtorrent.git",
-                    "commit": "6da363d2994f17c0b3c0450d124cf73a31a73847"
+                    "commit": "e3f935a5e8a43ceaadca3a8bdfd4d4dcc20cf944"
                 }
             ]
         },
@@ -154,16 +154,16 @@
                     "only-arches": [
                         "x86_64"
                     ],
-                    "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.0/aria2-next-3.1.0-linux-x86_64",
-                    "sha256": "5a264fc39312cc1abc6d12cfd2d96464d27f0349fd7cb5e0cbf1ee5bd686e890"
+                    "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-linux-x86_64",
+                    "sha256": "628dc97a0b467e108050e8a454b88ec9e94014605bbc1145a458a9a2de64f119"
                 },
                 {
                     "type": "file",
                     "only-arches": [
                         "aarch64"
                     ],
-                    "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.0/aria2-next-3.1.0-linux-aarch64",
-                    "sha256": "38019a34ac5edd4dc7443fd7214842dc2c29b38202a1a65a6271c5e994fbd0d0"
+                    "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-linux-aarch64",
+                    "sha256": "726910b2a0d40579e47bbdfb3223d29d2d64c15c0f41fa6cd1eca28eaa779416"
                 }
             ]
         },

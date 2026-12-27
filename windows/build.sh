@@ -49,40 +49,41 @@ pip install --break-system-packages aria2p \
 	emoji-country-flag \
 	win11toast
 
-echo -e "\n\n\n      -   Downloading aria2, ffmpeg, 7z and deno...\n"
+echo -e "\n\n\n      -   Downloading aria2-next, ffmpeg, 7z and Quickjs...\n"
 
-aria2="aria2-next-3.1.0-windows-x86_64"
-ffmpeg="ffmpeg-n9.0.2-57-gd838f9f9ae-win64-lgpl-shared-9.0"
-ffmpeg_tag="autobuild-2026-11-14-12-37"
-sevenzip="7z2600-x64"
+aria2="aria2-next-3.1.5-windows-x86_64"
+ffmpeg="ffmpeg-n9.1-63-g97bfcd7fe3-win64-lgpl-shared-9.1"
+ffmpeg_tag="autobuild-2026-12-26-12-40"
+sevenzip="7z2606-x64"
+quickjs="quickjs-win-x86_64-2026-06-04"
 
 rm -rf "./$aria2.zip"
 rm -rf "./$ffmpeg.zip"
-rm -rf "./deno-x86_64-pc-windows-msvc.zip"
+rm -rf "./$quickjs.zip"
 rm -rf "./aria2"
 rm -rf "./ffmpeg"
-rm -rf "./deno"
+rm -rf "./quickjs"
 rm -rf "./7zr.exe"
 rm -rf "./$sevenzip.exe"
 rm -rf "./7zip"
 
-wget "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.0/$aria2.exe"
+wget "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/$aria2.exe"
 wget "https://github.com/BtbN/FFmpeg-Builds/releases/download/$ffmpeg_tag/$ffmpeg.zip"
-wget "https://github.com/denoland/deno/releases/download/v2.5.2/deno-x86_64-pc-windows-msvc.zip"
+wget "https://bellard.org/quickjs/binary_releases/$quickjs.zip"
 wget "https://7-zip.org/a/$sevenzip.exe"
 mkdir aria2
 mv ./$aria2.exe ./aria2/aria2c.exe
 mkdir ffmpeg
 unzip -d ffmpeg $ffmpeg.zip
-mkdir deno
-unzip -d deno deno-x86_64-pc-windows-msvc.zip
+mkdir quickjs
+unzip -d quickjs $quickjs.zip
 7z x -o7zip "./$sevenzip.exe"
 
 echo -e "\n\n\n      -   Building and installing Libtorrent from source...\n"
 
 git clone --recursive "http://github.com/arvidn/libtorrent"
 cd libtorrent
-git switch --detach 578e06824c3546f3371ab43967ab288a7e253eca
+git switch --detach e3f935a5e8a43ceaadca3a8bdfd4d4dcc20cf944
 mkdir build
 cd build
 cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -Dpython-bindings=ON -DBUILD_SHARED_LIBS=OFF -Dstatic_runtime=ON -DPython3_EXECUTABLE="$(which python)"
@@ -137,7 +138,7 @@ cp -r data/icons/actions/* src/dist/variamain/icons/
 cp -r dependencies_information src/dist/variamain/
 cp ./aria2/aria2c.exe src/dist/variamain/
 cp -r ./ffmpeg/$ffmpeg/bin/!(ffplay.exe) src/dist/variamain/
-cp ./deno/deno.exe src/dist/variamain/
+cp -r ./quickjs/* src/dist/variamain/
 cp ./7zip/7z.exe src/dist/variamain/
 cp ./7zip/7-zip.dll src/dist/variamain/
 cp ./7zip/7-zip32.dll src/dist/variamain/

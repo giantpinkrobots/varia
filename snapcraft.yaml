@@ -45,9 +45,9 @@ parts:
 
   boost:
     plugin: nil
-    source: https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-b2-nodocs.tar.xz
+    source: https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-b2-nodocs.tar.xz
     source-type: tar
-    source-checksum: sha256/ea7b982002cc9dfbe59b0b217b206f470dc75f3de0bb2973d844118934d82411
+    source-checksum: sha256/1baff5ff15cf3a36b09711761b2487bab4ad8a32b752419e60ea0c99ee04320f
     after:
       - python-runtime
     override-build: |
@@ -65,12 +65,12 @@ parts:
     build-packages:
       - build-essential
       - python3.14-dev
- 
+
   libtorrent:
     plugin: nil
     source: https://github.com/arvidn/libtorrent.git
     source-type: git
-    source-commit: 6da363d2994f17c0b3c0450d124cf73a31a73847
+    source-commit: e3f935a5e8a43ceaadca3a8bdfd4d4dcc20cf944
     after:
       - boost
     override-build: |
@@ -95,16 +95,16 @@ parts:
   aria2-next:
     plugin: nil
     source:
-      - on amd64: https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.0/aria2-next-3.1.0-linux-x86_64
-      - on arm64: https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.0/aria2-next-3.1.0-linux-aarch64
+      - on amd64: https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-linux-x86_64
+      - on arm64: https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-linux-aarch64
     source-type: file
     override-build: |
       install -Dm755 aria2-next-* "$CRAFT_PART_INSTALL/bin/aria2-next"
 
   ffmpeg:
     plugin: autotools
-    source: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.0.tar.gz
-    source-checksum: sha256/d97647ace36a307f17ba2bca052d68937487bed8682e1eb9b6737076a9c442b7
+    source: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.1.tar.gz
+    source-checksum: sha256/0ac7c9b9806b58eda00a528dcba316a2f33d291d949438900efa811d04b051bd
     autotools-configure-parameters:
       - --disable-debug
       - --disable-devices
@@ -144,7 +144,7 @@ parts:
     plugin: nil
     source: https://github.com/bellard/quickjs
     source-type: git
-    source-commit: 84e723f1ace5e3823cef8149dd0f890fe74b77ce
+    source-commit: a62efe500e6c9c59db8448b1c2976c25c8c95316
     override-build: |
       make -j"${CRAFT_PARALLEL_BUILD_COUNT:-2}" \
         qjs cxxflags="$CXXFLAGS" linkflags="$LDFLAGS"
@@ -156,8 +156,8 @@ parts:
   sevenzip:
     plugin: nil
     source:
-      - on amd64: https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-x64.tar.xz
-      - on arm64: https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-arm64.tar.xz
+      - on amd64: https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz
+      - on arm64: https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-arm64.tar.xz
     source-type: file
     override-build: |
       tar -xf ./7z*
