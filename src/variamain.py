@@ -689,6 +689,17 @@ class MyApp(Adw.Application):
     def add_downloads(self, arguments):
         torrent_not_enabled_error_shown = False
 
+        if isinstance(arguments, str):
+            try:
+                import json
+                parsed_arguments = json.loads(arguments)
+
+                if isinstance(parsed_arguments, list):
+                    arguments = parsed_arguments
+
+            except:
+                arguments = [arguments]
+
         if isinstance(arguments, list) and len(arguments) > 0:
             first_item = arguments[0]
 

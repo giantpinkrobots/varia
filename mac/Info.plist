@@ -32,10 +32,11 @@
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>Magnet Link</string>
+            <string>Varia Links</string>
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>magnet</string>
+                <string>varia</string>
             </array>
         </dict>
     </array>
