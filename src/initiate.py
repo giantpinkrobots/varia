@@ -3,14 +3,45 @@ import os
 import json
 import gi
 import requests
+import sys
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Gtk, Adw, Gio, Gdk
 from stringstorage import gettext as _
 
-def initiate(self, variaapp, variaVersion, first_run, issnap):
-    self.downloaddir = self.appconf["download_directory"]
+def register_windows_protocol(self):
+    import winreg
 
+    try:
+        key_path = r'Software\Classes\varia'
+        exe_path = os.path.realpath(sys.argv[0])
+        needs_update = False
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, f'{key_path}\\shell\\open\\command', 0, winreg.KEY_READ) as key:
+                current_val, _ = winreg.QueryValueEx(key, '')
+                if current_val != f'"{exe_path}" "%1"':
+                    needs_update = True
+
+        except (OSError, ValueError):
+            needs_update = True
+
+        if needs_update:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                winreg.SetValueEx(key, '', 0, winreg.REG_SZ, 'URL:Varia Protocol')
+                winreg.SetValueEx(key, 'URL Protocol', 0, winreg.REG_SZ, '')
+
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, f'{key_path}\\shell\\open\\command') as key:
+                winreg.SetValueEx(key, '', 0, winreg.REG_SZ, f'"{exe_path}" "%1"')
+
+    except:
+        print("Failed to register the varia:// protocol in registry.")
+
+def initiate(self, variaapp, variaVersion, first_run, issnap):
+    if (os.name == 'nt'):
+        register_windows_protocol(self)
+
+    self.downloaddir = self.appconf["download_directory"]
     self.applied_filter = "show_all"
 
     if (self.appconf['remote'] == '1'):

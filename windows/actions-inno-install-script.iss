@@ -57,8 +57,6 @@ begin
     end;
   end;
 end;
-  end;
-end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
