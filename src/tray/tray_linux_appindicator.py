@@ -14,6 +14,7 @@ class TrayHelper:
             "io.github.giantpinkrobots.varia-symbolic",
             AyatanaAppIndicator3.IndicatorCategory.APPLICATION_STATUS
         )
+        self.indicator.set_title("Varia")
         self.indicator.set_status(AyatanaAppIndicator3.IndicatorStatus.ACTIVE)
 
         self.client = Client(('localhost', 6802), authkey=b'varia-tray-process')
