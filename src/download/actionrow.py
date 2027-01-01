@@ -16,6 +16,9 @@ def on_download_clicked(button, self, entry, downloadname, download, mode, video
         url = entry.get_text()
         entry.set_text("")
 
+    if isinstance(url, str):
+        url = url.strip().strip('"').strip("'")
+
     if isinstance(video_options, str):
         video_options = json.loads(video_options)
 

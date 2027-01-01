@@ -1,15 +1,29 @@
+import Cocoa
 import Foundation
 
-let bundleURL = Bundle.main.bundleURL
-let resourcesdir = bundleURL.appendingPathComponent("Contents/Resources")
+class Delegate: NSObject, NSApplicationDelegate {
+    var urls: [String] = []
 
-FileManager.default.changeCurrentDirectoryPath(resourcesdir.path)
+    func application(_ application: NSApplication, open incoming: [URL]) {
+        urls += incoming.map { $0.absoluteString }
+    }
 
-let execPath = resourcesdir.appendingPathComponent("Varia").path
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let resources = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources")
+        let path = resources.appendingPathComponent("Varia").path
+        FileManager.default.changeCurrentDirectoryPath(resources.path)
 
-let args: [UnsafeMutablePointer<CChar>?] = [
-    strdup("Varia"),
-    nil
-]
+        let argv = [path] + CommandLine.arguments.dropFirst() + urls
 
-execv(execPath, args)
+        var cArgs: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) }
+        cArgs.append(nil)
+
+        execv(path, &cArgs)
+        exit(1)
+    }
+}
+
+let app = NSApplication.shared
+let delegate = Delegate()
+app.delegate = delegate
+app.run()

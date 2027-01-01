@@ -14,7 +14,6 @@ import stringstorage
 import atexit
 import signal
 import traceback
-import struct
 import libtorrent as lt
 
 from download.actionrow import on_download_clicked
@@ -970,4 +969,4 @@ if (__name__ == '__main__'):
             ffmpegexec = os.path.join(work_dir, "ffmpeg")
             sevenzexec = os.path.join(work_dir, "7zz")
 
-        sys.exit(main(variaVersion, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, False, None, json.dumps(sys.argv)))
+        sys.exit(main(variaVersion, aria2cexec, ffmpegexec, sevenzexec, jsruntimeexec, False, None, json.dumps(sys.argv[1:])))
