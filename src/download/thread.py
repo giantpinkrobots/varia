@@ -137,7 +137,6 @@ class DownloadThread(threading.Thread):
         download_options = {}
 
         if self.url.lower().startswith("magnet:") or self.mode == "torrent": # Is torrent
-
             if self.runtime.appconf["torrent_enabled"] == "1":
                 if self.downloaddir == None:
                     if self.runtime.appconf["download_directory_always_ask"] in ("1", "2"):
@@ -366,15 +365,15 @@ class DownloadThread(threading.Thread):
                     self.torrent_instance.pause()
 
             else:
-                torrent_params = lt.add_torrent_params()
-                torrent_params.save_path = self.downloaddir
-                torrent_params.flags |= lt.torrent_flags.paused
-
                 if self.url.lower().startswith("magnet:"):
-                    torrent_params.url = self.url
+                    torrent_params = lt.parse_magnet_uri(self.url)
 
                 else:
+                    torrent_params = lt.add_torrent_params()
                     torrent_params.ti = lt.torrent_info(self.url)
+
+                torrent_params.save_path = self.downloaddir
+                torrent_params.flags |= lt.torrent_flags.paused
 
                 self.torrent_instance = self.runtime.ltsession.add_torrent(torrent_params)
 

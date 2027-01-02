@@ -108,10 +108,7 @@ class MainWindowBase:
                 sys.exit()
 
         # Start libtorrent session:
-        self.ltsession = lt.session({
-            "listen_interfaces": "0.0.0.0:6881",
-        })
-
+        self.ltsession = lt.session()
         set_lt_seeding(self) # We set this again after adding the downloads
         set_lt_encryption(self)
 
